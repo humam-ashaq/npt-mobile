@@ -1,22 +1,37 @@
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import '../models/invoice_model.dart';
-import '../models/paket_model.dart';
+import '../models/acara_model.dart';
+import '../models/klien_model.dart';
+import '../models/acara_detail_item_model.dart';
+import '../models/termin_model.dart';
+import '../models/item_model.dart';
 
 class PdfGenerator {
-  static Future<Uint8List> generateInvoice(InvoiceModel invoice, PaketModel? paket) async {
+  static Future<Uint8List> generateInvoiceV2(
+      AcaraModel acara, 
+      KlienModel klien, 
+      List<AcaraDetailItemModel> details, 
+      List<TerminModel> termins,
+      List<ItemModel> masterItems) async {
+    
     final pdf = pw.Document();
 
-    final String namaPaket = paket?.namaPaket ?? 'Paket Tidak Diketahui';
-    final String hargaDasar = paket != null ? 'Rp ${paket.hargaDasar}' : '-';
-    final String totalBiaya = 'Rp ${invoice.totalBiaya}';
-    final String nominalDp = 'Rp ${invoice.nominalDp}';
-    final String sisaTagihan = 'Rp ${invoice.sisaTagihan}';
+    final totalDibayar = termins.fold(0, (sum, t) => sum + t.nominal);
+    final sisaTagihan = acara.totalBiaya - totalDibayar;
     
-    final bool isLunas = invoice.isLunas;
-    final String statusText = isLunas ? 'LUNAS' : 'BELUM LUNAS';
-    final PdfColor statusColor = isLunas ? PdfColors.green800 : PdfColors.red800;
+    final String statusText = acara.isLunas ? 'LUNAS' : 'BELUM LUNAS';
+    final PdfColor statusColor = acara.isLunas ? PdfColors.green800 : PdfColors.red800;
+
+    // Build table data
+    List<List<String>> tableData = [];
+    for (var d in details) {
+      final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0));
+      tableData.add([item.namaItem, 'Rp ${d.hargaDeal}']);
+    }
+    if (tableData.isEmpty) {
+      tableData.add(['Tidak ada item', '-']);
+    }
 
     pdf.addPage(
       pw.Page(
@@ -35,10 +50,7 @@ class PdfGenerator {
                     children: [
                       pw.Text(
                         'NPT Wedding Organizer',
-                        style: pw.TextStyle(
-                          fontSize: 24,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
+                        style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
                       ),
                       pw.SizedBox(height: 4),
                       pw.Text('Jl. Contoh Alamat No. 123, Kota, Negara'),
@@ -49,17 +61,11 @@ class PdfGenerator {
                     children: [
                       pw.Text(
                         'INVOICE',
-                        style: pw.TextStyle(
-                          fontSize: 20,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.blueGrey800,
-                        ),
+                        style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800),
                       ),
                       pw.SizedBox(height: 4),
-                      pw.Text('#INV-${invoice.id}'),
-                      pw.Text(
-                        'Tanggal: ${invoice.tanggalAcara.toLocal().toString().split(' ')[0]}',
-                      ),
+                      pw.Text('#INV-${acara.id}'),
+                      pw.Text('Tanggal Acara: ${acara.tanggalAcara.toLocal().toString().split(' ')[0]}'),
                     ],
                   ),
                 ],
@@ -69,15 +75,16 @@ class PdfGenerator {
               // Client Details
               pw.Text('Detail Klien:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 4),
-              pw.Text('Nama Pengantin: ${invoice.namaPengantin}'),
+              pw.Text('Nama: ${klien.displayName}'),
+              pw.Text('Kontak: ${klien.kontak}'),
               pw.SizedBox(height: 24),
               
               // Service Table
+              pw.Text('Daftar Layanan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 8),
               pw.TableHelper.fromTextArray(
-                headers: ['Deskripsi Layanan', 'Harga Dasar', 'Total Biaya'],
-                data: [
-                  [namaPaket, hargaDasar, totalBiaya],
-                ],
+                headers: ['Deskripsi Layanan', 'Harga Deal'],
+                data: tableData,
                 border: pw.TableBorder.all(color: PdfColors.grey400),
                 headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
                 headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey800),
@@ -85,7 +92,6 @@ class PdfGenerator {
                 cellAlignments: {
                   0: pw.Alignment.centerLeft,
                   1: pw.Alignment.centerRight,
-                  2: pw.Alignment.centerRight,
                 },
               ),
               pw.SizedBox(height: 24),
@@ -103,15 +109,15 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('Total Biaya:'),
-                            pw.Text(totalBiaya),
+                            pw.Text('Rp ${acara.totalBiaya}'),
                           ],
                         ),
                         pw.SizedBox(height: 8),
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Nominal DP (Dibayar):'),
-                            pw.Text(nominalDp),
+                            pw.Text('Total Dibayar:'),
+                            pw.Text('Rp $totalDibayar'),
                           ],
                         ),
                         pw.Divider(color: PdfColors.grey400),
@@ -119,7 +125,7 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('Sisa Tagihan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                            pw.Text(sisaTagihan, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                            pw.Text('Rp ${sisaTagihan > 0 ? sisaTagihan : 0}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                           ],
                         ),
                         pw.SizedBox(height: 16),
@@ -129,10 +135,7 @@ class PdfGenerator {
                             pw.Text('Status Pembayaran:'),
                             pw.Text(
                               statusText,
-                              style: pw.TextStyle(
-                                fontWeight: pw.FontWeight.bold,
-                                color: statusColor,
-                              ),
+                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: statusColor),
                             ),
                           ],
                         ),
@@ -148,10 +151,7 @@ class PdfGenerator {
               pw.Center(
                 child: pw.Text(
                   'Terima kasih telah mempercayakan momen spesial Anda kepada kami.',
-                  style: const pw.TextStyle(
-                    fontSize: 12,
-                    color: PdfColors.grey700,
-                  ),
+                  style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
                   textAlign: pw.TextAlign.center,
                 ),
               ),

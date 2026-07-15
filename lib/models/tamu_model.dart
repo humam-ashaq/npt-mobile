@@ -2,13 +2,13 @@ class TamuModel {
   final int? id;
   final int acaraId;
   final String namaTamu;
-  final DateTime waktuKehadiran;
+  final DateTime? waktuHadir;
 
   TamuModel({
     this.id,
     required this.acaraId,
     required this.namaTamu,
-    required this.waktuKehadiran,
+    this.waktuHadir,
   });
 
   factory TamuModel.fromMap(Map<String, dynamic> map) {
@@ -16,7 +16,7 @@ class TamuModel {
       id: map['id'] as int?,
       acaraId: map['acara_id'] as int,
       namaTamu: map['nama_tamu'] as String,
-      waktuKehadiran: DateTime.parse(map['waktu_kehadiran'] as String),
+      waktuHadir: map['waktu_hadir'] != null ? DateTime.parse(map['waktu_hadir'] as String) : null,
     );
   }
 
@@ -25,12 +25,12 @@ class TamuModel {
       'id': id,
       'acara_id': acaraId,
       'nama_tamu': namaTamu,
-      'waktu_kehadiran': waktuKehadiran.toIso8601String(),
+      'waktu_hadir': waktuHadir?.toIso8601String(),
     };
   }
 
   @override
   String toString() {
-    return 'TamuModel(id: $id, acaraId: $acaraId, namaTamu: $namaTamu, waktuKehadiran: $waktuKehadiran)';
+    return 'TamuModel(id: $id, acaraId: $acaraId, namaTamu: $namaTamu, waktuHadir: $waktuHadir)';
   }
 }
