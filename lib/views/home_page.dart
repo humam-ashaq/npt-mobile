@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:printing/printing.dart';
 import '../controllers/invoice_controller.dart';
+import '../models/invoice_model.dart';
+import '../utils/pdf_generator.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({Key? key}) : super(key: key);
@@ -16,7 +19,6 @@ class HomePage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Summary Section
           Obx(() {
             int total = controller.invoiceList.length;
             int lunas = controller.invoiceList.where((i) => i.isLunas).length;
@@ -107,9 +109,13 @@ class HomePage extends StatelessWidget {
                                 IconButton(
                                   icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
                                   tooltip: 'PDF Invoice',
-                                  onPressed: () {
-                                    // TODO: Phase 4 Implementation
-                                    Get.snackbar('Info', 'Fitur PDF akan tersedia di Phase 4');
+                                  onPressed: () async {
+                                    final paket = controller.getPaketById(invoice.paketId);
+                                    final pdfBytes = await PdfGenerator.generateInvoice(invoice, paket);
+                                    await Printing.layoutPdf(
+                                      onLayout: (format) => pdfBytes,
+                                      name: 'Invoice_WO_${invoice.namaPengantin}_${invoice.id}',
+                                    );
                                   },
                                 ),
                                 IconButton(

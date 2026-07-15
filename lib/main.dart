@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'database/db_helper.dart';
 import 'controllers/invoice_controller.dart';
 import 'views/home_page.dart';
@@ -8,6 +10,11 @@ import 'views/buku_tamu_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (Platform.isWindows || Platform.isLinux) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
   
   // Inisialisasi SQLite sebelum aplikasi berjalan (mencegah race condition)
   await DbHelper.instance.initDb();
