@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/acara_controller.dart';
+import '../utils/date_formatter.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({Key? key}) : super(key: key);
@@ -47,7 +48,7 @@ class DashboardPage extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final acara = controller.acaraListJoined[index];
                   final isLunas = (acara['status_lunas'] as int) == 1;
-                  final tanggal = DateTime.parse(acara['tanggal_acara'] as String).toLocal().toString().split(' ')[0];
+                  final tanggal = DateFormatter.format(acara['tanggal_acara']?.toString());
 
                   return Card(
                     elevation: 2,

@@ -22,6 +22,13 @@ class KlienController extends GetxController {
     await loadKlienList();
   }
 
+  Future<int> addKlienAndReturnId(String pria, String wanita, String kontak, {String? alamat}) async {
+    final model = KlienModel(namaPria: pria, namaWanita: wanita, kontak: kontak, alamat: alamat);
+    int id = await DbHelper.instance.insertKlien(model);
+    await loadKlienList();
+    return id;
+  }
+
   Future<void> updateKlien(KlienModel klien) async {
     await DbHelper.instance.updateKlien(klien);
     await loadKlienList();

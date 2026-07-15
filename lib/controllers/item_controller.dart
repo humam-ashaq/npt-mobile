@@ -2,9 +2,21 @@ import 'package:get/get.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/item_model.dart';
 import '../database/db_helper.dart';
+import 'vendor_controller.dart';
 
 class ItemController extends GetxController {
   var itemList = <ItemModel>[].obs;
+
+  Map<String, List<ItemModel>> get groupedItems {
+    final vendorCtrl = Get.find<VendorController>();
+    final map = <String, List<ItemModel>>{};
+    for (var item in itemList) {
+      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == item.vendorId);
+      final kategori = vendor?.kategori ?? 'Lainnya';
+      map.putIfAbsent(kategori, () => []).add(item);
+    }
+    return map;
+  }
 
   @override
   void onInit() {
@@ -31,8 +43,8 @@ class ItemController extends GetxController {
     try {
       await DbHelper.instance.deleteItem(id);
       await loadItemList();
-    } on DatabaseException catch (e) {
-      Get.snackbar('Gagal Menghapus', 'Item ini tidak bisa dihapus karena masih terkait dengan Acara.');
+    } on DatabaseException {
+      Get.snackbar('Gagal Menghapus', 'Item ini tidak bisa dihapus karena masih digunakan di Paket atau Acara.');
     } catch (e) {
       Get.snackbar('Error', 'Terjadi kesalahan: $e');
     }

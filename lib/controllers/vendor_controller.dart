@@ -6,6 +6,14 @@ import '../database/db_helper.dart';
 class VendorController extends GetxController {
   var vendorList = <VendorModel>[].obs;
 
+  Map<String, List<VendorModel>> get groupedVendors {
+    final map = <String, List<VendorModel>>{};
+    for (var vendor in vendorList) {
+      map.putIfAbsent(vendor.kategori, () => []).add(vendor);
+    }
+    return map;
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -31,7 +39,7 @@ class VendorController extends GetxController {
     try {
       await DbHelper.instance.deleteVendor(id);
       await loadVendorList();
-    } on DatabaseException catch (e) {
+    } on DatabaseException {
       Get.snackbar('Gagal Menghapus', 'Vendor ini tidak bisa dihapus karena masih memiliki Item.');
     } catch (e) {
       Get.snackbar('Error', 'Terjadi kesalahan: $e');

@@ -3,15 +3,22 @@ class KlienModel {
   final String namaPria;
   final String namaWanita;
   final String kontak;
+  final String? alamat;
 
   KlienModel({
     this.id,
     required this.namaPria,
     required this.namaWanita,
     required this.kontak,
+    this.alamat,
   });
 
-  String get displayName => '$namaPria & $namaWanita';
+  String get displayName {
+    if (namaPria.isNotEmpty && namaWanita.isNotEmpty) return '$namaPria & $namaWanita';
+    if (namaPria.isNotEmpty) return namaPria;
+    if (namaWanita.isNotEmpty) return namaWanita;
+    return 'Tanpa Nama';
+  }
 
   factory KlienModel.fromMap(Map<String, dynamic> map) {
     return KlienModel(
@@ -19,6 +26,7 @@ class KlienModel {
       namaPria: map['nama_pria'] as String,
       namaWanita: map['nama_wanita'] as String,
       kontak: map['kontak'] as String,
+      alamat: map['alamat'] as String?,
     );
   }
 
@@ -28,11 +36,12 @@ class KlienModel {
       'nama_pria': namaPria,
       'nama_wanita': namaWanita,
       'kontak': kontak,
+      'alamat': alamat,
     };
   }
 
   @override
   String toString() {
-    return 'KlienModel(id: $id, namaPria: $namaPria, namaWanita: $namaWanita, kontak: $kontak)';
+    return 'KlienModel(id: $id, namaPria: $namaPria, namaWanita: $namaWanita, kontak: $kontak, alamat: $alamat)';
   }
 }

@@ -8,11 +8,13 @@ import 'controllers/vendor_controller.dart';
 import 'controllers/item_controller.dart';
 import 'controllers/acara_controller.dart';
 import 'controllers/tamu_controller.dart';
+import 'controllers/paket_controller.dart';
 import 'views/dashboard_page.dart';
 import 'views/master_data_page.dart';
 import 'views/acara_form_page.dart';
 import 'views/acara_detail_page.dart';
 import 'views/buku_tamu_page.dart';
+import 'views/paket_detail_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +30,7 @@ void main() async {
   Get.put(KlienController(), permanent: true);
   Get.put(VendorController(), permanent: true);
   Get.put(ItemController(), permanent: true);
+  Get.put(PaketController(), permanent: true);
   
   // Inject global controllers for Acara & Tamu
   Get.put(AcaraController(), permanent: true);
@@ -57,6 +60,7 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/acara-form', page: () => const AcaraFormPage()),
         GetPage(name: '/acara-detail', page: () => const AcaraDetailPage()),
         GetPage(name: '/buku-tamu', page: () => const BukuTamuPage()),
+        GetPage(name: '/paket-detail', page: () => const PaketDetailPage()),
       ],
     );
   }

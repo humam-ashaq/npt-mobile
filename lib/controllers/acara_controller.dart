@@ -24,14 +24,21 @@ class AcaraController extends GetxController {
     acaraListJoined.value = list;
   }
 
-  Future<int> createAcara(int klienId, DateTime tanggalAcara) async {
+  Future<int> createAcara(int klienId, String tanggalAcara, {String? tempatAcara, int? masterPaketId}) async {
     final newAcara = AcaraModel(
       klienId: klienId,
       tanggalAcara: tanggalAcara,
+      tempatAcara: tempatAcara,
+      masterPaketId: masterPaketId,
       totalBiaya: 0,
       statusLunas: false,
     );
     int id = await DbHelper.instance.insertAcara(newAcara);
+    
+    if (masterPaketId != null) {
+      await explodePackageIntoAcara(id, masterPaketId);
+    }
+    
     await loadAcaraList();
     return id;
   }
@@ -65,6 +72,33 @@ class AcaraController extends GetxController {
     } catch (e) {
       Get.snackbar('Error', 'Terjadi kesalahan: $e');
     }
+  }
+
+  Future<void> explodePackageIntoAcara(int acaraId, int paketId) async {
+    final paketItems = await DbHelper.instance.getPaketDetailItems(paketId);
+    
+    int skippedCount = 0;
+    for (final paketItem in paketItems) {
+      try {
+        final masterItem = await DbHelper.instance.getItemById(paketItem.itemId);
+        if (masterItem == null) continue;
+        
+        final detail = AcaraDetailItemModel(acaraId: acaraId, itemId: masterItem.id!, hargaDeal: masterItem.hargaDasar);
+        await DbHelper.instance.insertAcaraDetailItem(detail);
+      } on DatabaseException catch (e) {
+        if (e.isUniqueConstraintError()) {
+          skippedCount++; // Item already exists in this event
+        }
+      }
+    }
+    
+    if (skippedCount > 0) {
+      Get.snackbar('Info', '\$skippedCount item dilewati karena sudah ada di acara ini.');
+    }
+    
+    await _recalculateTotalBiaya(acaraId);
+    await loadAcaraDetail(acaraId);
+    await loadAcaraList();
   }
 
   Future<void> removeItemFromAcara(int detailId, int acaraId) async {

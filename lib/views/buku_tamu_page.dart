@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tamu_controller.dart';
 import '../controllers/acara_controller.dart';
+import '../utils/date_formatter.dart';
 
 class BukuTamuPage extends StatefulWidget {
   const BukuTamuPage({Key? key}) : super(key: key);
@@ -41,7 +42,7 @@ class _BukuTamuPageState extends State<BukuTamuPage> {
                 children: [
                   if (acara != null)
                     Text(
-                      'Tanggal Acara: ${acara.tanggalAcara.toLocal().toString().split(' ')[0]}',
+                      'Tanggal Acara: ${DateFormatter.format(acara.tanggalAcara)}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   const SizedBox(height: 16),
@@ -153,48 +154,53 @@ class _BukuTamuPageState extends State<BukuTamuPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setState) {
-            return Padding(
+            return AnimatedPadding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(ctx).viewInsets.bottom,
                 top: 16, left: 16, right: 16,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Tambah Tamu Baru', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: namaCtrl,
-                    decoration: const InputDecoration(labelText: 'Nama Tamu', border: OutlineInputBorder()),
-                    autofocus: true,
-                  ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    title: const Text('Langsung Check-In (Hadir)'),
-                    value: isWalkIn,
-                    onChanged: (val) => setState(() => isWalkIn = val),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (namaCtrl.text.trim().isEmpty) {
-                          Get.snackbar('Error', 'Nama tidak boleh kosong');
-                          return;
-                        }
-                        tamuController.addTamu(acaraId, namaCtrl.text.trim(), isWalkIn: isWalkIn);
-                        Get.back();
-                      },
-                      child: const Text('Simpan'),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Tambah Tamu Baru', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: namaCtrl,
+                      decoration: const InputDecoration(labelText: 'Nama Tamu', border: OutlineInputBorder()),
+                      autofocus: true,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      title: const Text('Langsung Check-In (Hadir)'),
+                      value: isWalkIn,
+                      onChanged: (val) => setState(() => isWalkIn = val),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (namaCtrl.text.trim().isEmpty) {
+                            Get.snackbar('Error', 'Nama tidak boleh kosong');
+                            return;
+                          }
+                          tamuController.addTamu(acaraId, namaCtrl.text.trim(), isWalkIn: isWalkIn);
+                          Get.back();
+                        },
+                        child: const Text('Simpan'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
               ),
             );
           },

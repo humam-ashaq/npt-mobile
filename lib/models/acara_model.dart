@@ -1,7 +1,9 @@
 class AcaraModel {
   final int? id;
   final int klienId;
-  final DateTime tanggalAcara;
+  final String tanggalAcara;
+  final String? tempatAcara;
+  final int? masterPaketId;
   final int totalBiaya;
   final bool statusLunas;
 
@@ -9,6 +11,8 @@ class AcaraModel {
     this.id,
     required this.klienId,
     required this.tanggalAcara,
+    this.tempatAcara,
+    this.masterPaketId,
     required this.totalBiaya,
     required this.statusLunas,
   });
@@ -19,7 +23,9 @@ class AcaraModel {
     return AcaraModel(
       id: map['id'] as int?,
       klienId: map['klien_id'] as int,
-      tanggalAcara: DateTime.parse(map['tanggal_acara'] as String),
+      tanggalAcara: map['tanggal_acara'] as String,
+      tempatAcara: map['tempat_acara'] as String?,
+      masterPaketId: map['master_paket_id'] as int?,
       totalBiaya: map['total_biaya'] as int,
       statusLunas: (map['status_lunas'] as int) == 1,
     );
@@ -29,7 +35,9 @@ class AcaraModel {
     return {
       'id': id,
       'klien_id': klienId,
-      'tanggal_acara': tanggalAcara.toIso8601String(),
+      'tanggal_acara': tanggalAcara,
+      'tempat_acara': tempatAcara,
+      'master_paket_id': masterPaketId,
       'total_biaya': totalBiaya,
       'status_lunas': statusLunas ? 1 : 0,
     };
@@ -37,6 +45,6 @@ class AcaraModel {
 
   @override
   String toString() {
-    return 'AcaraModel(id: $id, klienId: $klienId, tanggalAcara: $tanggalAcara, totalBiaya: $totalBiaya, statusLunas: $statusLunas)';
+    return 'AcaraModel(id: $id, klienId: $klienId, tanggalAcara: $tanggalAcara, tempatAcara: $tempatAcara, masterPaketId: $masterPaketId, totalBiaya: $totalBiaya, statusLunas: $statusLunas)';
   }
 }
