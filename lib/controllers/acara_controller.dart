@@ -13,6 +13,11 @@ class AcaraController extends GetxController {
   var currentTerminList = <TerminModel>[].obs;
   var totalDibayar = 0.obs;
 
+  var totalCollab = 0.obs;
+  var totalPublish = 0.obs;
+  var hargaJualDeal = 0.obs;
+  var diskonBerkahNPT = 0.obs;
+
   @override
   void onInit() {
     super.onInit();
@@ -54,13 +59,41 @@ class AcaraController extends GetxController {
     currentTerminList.value = termins;
     
     totalDibayar.value = await DbHelper.instance.getTotalDibayar(acaraId);
+    _recalculateSummary();
   }
 
-  Future<void> addItemToAcara(int acaraId, int itemId, int hargaDeal) async {
+  void _recalculateSummary() {
+    final acara = currentAcara.value;
+    final items = currentDetailItems;
+    if (acara == null) return;
+
+    int col = items.fold(0, (sum, item) => sum + item.hargaCollab);
+    int pub = items.fold(0, (sum, item) => sum + item.hargaPublish);
+    
+    totalCollab.value = col;
+    totalPublish.value = pub;
+
+    int margin = acara.marginWo ?? 0;
+    if (acara.tipeMargin == 'persentase') {
+      hargaJualDeal.value = col + (col * margin ~/ 100);
+    } else {
+      hargaJualDeal.value = col + margin;
+    }
+
+    diskonBerkahNPT.value = pub - hargaJualDeal.value;
+  }
+
+  Future<void> addItemToAcara(int acaraId, int itemId, int hargaCollab, int hargaPublish) async {
     try {
-      final detail = AcaraDetailItemModel(acaraId: acaraId, itemId: itemId, hargaDeal: hargaDeal);
+      final detail = AcaraDetailItemModel(
+        acaraId: acaraId, 
+        itemId: itemId, 
+        hargaDeal: hargaPublish,
+        hargaCollab: hargaCollab,
+        hargaPublish: hargaPublish,
+      );
       await DbHelper.instance.insertAcaraDetailItem(detail);
-      await _recalculateTotalBiaya(acaraId);
+      await _recalculateAll(acaraId);
       await loadAcaraDetail(acaraId);
       await loadAcaraList();
     } on DatabaseException catch (e) {
@@ -83,7 +116,13 @@ class AcaraController extends GetxController {
         final masterItem = await DbHelper.instance.getItemById(paketItem.itemId);
         if (masterItem == null) continue;
         
-        final detail = AcaraDetailItemModel(acaraId: acaraId, itemId: masterItem.id!, hargaDeal: masterItem.hargaDasar);
+        final detail = AcaraDetailItemModel(
+          acaraId: acaraId,
+          itemId: masterItem.id!,
+          hargaDeal: masterItem.hargaDasar,
+          hargaCollab: masterItem.hargaCollab,
+          hargaPublish: masterItem.hargaPublish,
+        );
         await DbHelper.instance.insertAcaraDetailItem(detail);
       } on DatabaseException catch (e) {
         if (e.isUniqueConstraintError()) {
@@ -96,34 +135,45 @@ class AcaraController extends GetxController {
       Get.snackbar('Info', '\$skippedCount item dilewati karena sudah ada di acara ini.');
     }
     
-    await _recalculateTotalBiaya(acaraId);
+    await _recalculateAll(acaraId);
     await loadAcaraDetail(acaraId);
     await loadAcaraList();
   }
 
   Future<void> removeItemFromAcara(int detailId, int acaraId) async {
     await DbHelper.instance.deleteAcaraDetailItem(detailId);
-    await _recalculateTotalBiaya(acaraId);
+    await _recalculateAll(acaraId);
     await loadAcaraDetail(acaraId);
     await loadAcaraList();
   }
 
-  Future<void> _recalculateTotalBiaya(int acaraId) async {
+  Future<void> _recalculateAll(int acaraId) async {
     final acara = await DbHelper.instance.getAcaraById(acaraId);
     if (acara == null) return;
     
     final items = await DbHelper.instance.getAcaraDetailItems(acaraId);
-    int totalBiaya = items.fold(0, (sum, item) => sum + item.hargaDeal);
+    int col = items.fold(0, (sum, item) => sum + item.hargaCollab);
+    int margin = acara.marginWo ?? 0;
+    int calculatedTotal;
+    
+    if (acara.tipeMargin == 'persentase') {
+      calculatedTotal = col + (col * margin ~/ 100);
+    } else {
+      calculatedTotal = col + margin;
+    }
     
     final updatedAcara = AcaraModel(
       id: acara.id,
       klienId: acara.klienId,
       tanggalAcara: acara.tanggalAcara,
-      totalBiaya: totalBiaya,
+      tempatAcara: acara.tempatAcara,
+      masterPaketId: acara.masterPaketId,
+      totalBiaya: calculatedTotal,
       statusLunas: acara.statusLunas,
+      marginWo: acara.marginWo,
+      tipeMargin: acara.tipeMargin,
     );
     await DbHelper.instance.updateAcara(updatedAcara);
-    // After total biaya changes, status lunas might change
     await _recalculateStatus(acaraId);
   }
 
@@ -158,11 +208,43 @@ class AcaraController extends GetxController {
       id: acara.id,
       klienId: acara.klienId,
       tanggalAcara: acara.tanggalAcara,
+      tempatAcara: acara.tempatAcara,
+      masterPaketId: acara.masterPaketId,
       totalBiaya: acara.totalBiaya,
       statusLunas: isLunas,
+      marginWo: acara.marginWo,
+      tipeMargin: acara.tipeMargin,
     );
     
     await DbHelper.instance.updateAcara(updatedAcara);
+  }
+
+  Future<void> updateMargin(int acaraId, int margin, String tipe) async {
+    final acara = await DbHelper.instance.getAcaraById(acaraId);
+    if (acara == null) return;
+
+    final updatedAcara = AcaraModel(
+      id: acara.id,
+      klienId: acara.klienId,
+      tanggalAcara: acara.tanggalAcara,
+      tempatAcara: acara.tempatAcara,
+      masterPaketId: acara.masterPaketId,
+      totalBiaya: acara.totalBiaya,
+      statusLunas: acara.statusLunas,
+      marginWo: margin,
+      tipeMargin: tipe,
+    );
+    await DbHelper.instance.updateAcara(updatedAcara);
+    await _recalculateAll(acaraId);
+    await loadAcaraDetail(acaraId);
+    await loadAcaraList();
+  }
+
+  Future<void> updateItemInAcara(AcaraDetailItemModel updatedDetail) async {
+    await DbHelper.instance.updateAcaraDetailItem(updatedDetail);
+    await _recalculateAll(updatedDetail.acaraId);
+    await loadAcaraDetail(updatedDetail.acaraId);
+    await loadAcaraList();
   }
 
   Future<void> deleteAcara(int id) async {

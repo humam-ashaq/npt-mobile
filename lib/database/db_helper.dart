@@ -26,7 +26,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 4, // Bump version
+      version: 5, // Bump version
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
       onUpgrade: _onUpgrade,
@@ -54,6 +54,7 @@ class DbHelper {
       await db.execute('DROP TABLE IF EXISTS master_klien');
 
       await _onCreateV2(db, newVersion);
+      return; // Important: _onCreateV2 creates the latest schema, so skip subsequent incremental migrations.
     }
     if (oldVersion < 3) {
       await db.execute('''
@@ -76,9 +77,25 @@ class DbHelper {
       ''');
     }
     if (oldVersion < 4) {
-      await db.execute('ALTER TABLE master_klien ADD COLUMN alamat TEXT');
-      await db.execute('ALTER TABLE acara ADD COLUMN tempat_acara TEXT');
-      await db.execute('ALTER TABLE acara ADD COLUMN master_paket_id INTEGER');
+      try { await db.execute('ALTER TABLE master_klien ADD COLUMN alamat TEXT'); } catch (_) {}
+      try { await db.execute('ALTER TABLE acara ADD COLUMN tempat_acara TEXT'); } catch (_) {}
+      try { await db.execute('ALTER TABLE acara ADD COLUMN master_paket_id INTEGER'); } catch (_) {}
+    }
+    if (oldVersion < 5) {
+      try { 
+        await db.execute('ALTER TABLE master_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0'); 
+        await db.execute('ALTER TABLE master_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0'); 
+        await db.execute('UPDATE master_item SET harga_collab = harga_dasar, harga_publish = harga_dasar'); 
+      } catch (_) {}
+      try { 
+        await db.execute('ALTER TABLE acara_detail_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0'); 
+        await db.execute('ALTER TABLE acara_detail_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0'); 
+        await db.execute('UPDATE acara_detail_item SET harga_collab = harga_deal, harga_publish = harga_deal'); 
+      } catch (_) {}
+      try { 
+        await db.execute('ALTER TABLE acara ADD COLUMN margin_wo INTEGER'); 
+        await db.execute('ALTER TABLE acara ADD COLUMN tipe_margin TEXT DEFAULT "nominal"'); 
+      } catch (_) {}
     }
   }
 
@@ -107,6 +124,8 @@ class DbHelper {
         vendor_id INTEGER NOT NULL,
         nama_item TEXT NOT NULL,
         harga_dasar INTEGER NOT NULL,
+        harga_collab INTEGER NOT NULL,
+        harga_publish INTEGER NOT NULL,
         FOREIGN KEY (vendor_id) REFERENCES master_vendor (id) ON DELETE RESTRICT
       )
     ''');
@@ -120,6 +139,8 @@ class DbHelper {
         master_paket_id INTEGER,
         total_biaya INTEGER NOT NULL,
         status_lunas INTEGER NOT NULL,
+        margin_wo INTEGER,
+        tipe_margin TEXT DEFAULT 'nominal',
         FOREIGN KEY (klien_id) REFERENCES master_klien (id) ON DELETE RESTRICT
       )
     ''');
@@ -130,6 +151,8 @@ class DbHelper {
         acara_id INTEGER NOT NULL,
         item_id INTEGER NOT NULL,
         harga_deal INTEGER NOT NULL,
+        harga_collab INTEGER NOT NULL,
+        harga_publish INTEGER NOT NULL,
         FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE,
         FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
         UNIQUE(acara_id, item_id)
@@ -179,12 +202,16 @@ class DbHelper {
     await db.insert('master_item', {
       'vendor_id': vendorCateringId,
       'nama_item': 'Paket Buffet 500 Pax',
-      'harga_dasar': 25000000
+      'harga_dasar': 25000000,
+      'harga_collab': 25000000,
+      'harga_publish': 25000000
     });
     await db.insert('master_item', {
       'vendor_id': vendorDekorId,
       'nama_item': 'Dekorasi Pelaminan Adat Jawa',
-      'harga_dasar': 15000000
+      'harga_dasar': 15000000,
+      'harga_collab': 15000000,
+      'harga_publish': 15000000
     });
 
     // Create v3 tables for fresh install
@@ -294,7 +321,7 @@ class DbHelper {
   Future<List<Map<String, dynamic>>> getPaketItemsJoined(int paketId) async {
     Database db = await instance.database;
     final String query = '''
-      SELECT pdi.id as detail_id, pdi.item_id, i.nama_item, i.harga_dasar
+      SELECT pdi.id as detail_id, pdi.item_id, i.nama_item, i.harga_dasar, i.harga_collab, i.harga_publish
       FROM paket_detail_item pdi
       JOIN master_item i ON pdi.item_id = i.id
       WHERE pdi.paket_id = ?
@@ -385,6 +412,11 @@ class DbHelper {
   Future<int> deleteAcaraDetailItem(int id) async {
     Database db = await instance.database;
     return await db.delete('acara_detail_item', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<int> updateAcaraDetailItem(AcaraDetailItemModel detail) async {
+    Database db = await instance.database;
+    return await db.update('acara_detail_item', detail.toMap(), where: 'id = ?', whereArgs: [detail.id]);
   }
 
   // --- CRUD riwayat_termin ---

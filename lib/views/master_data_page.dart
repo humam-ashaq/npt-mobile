@@ -8,6 +8,8 @@ import '../models/klien_model.dart';
 import '../models/vendor_model.dart';
 import '../models/item_model.dart';
 import '../models/paket_model.dart';
+import 'package:flutter/services.dart';
+import '../utils/thousand_formatter.dart';
 
 class MasterDataPage extends StatelessWidget {
   const MasterDataPage({Key? key}) : super(key: key);
@@ -326,7 +328,14 @@ class _ItemTabState extends State<_ItemTab> {
                   final vendor = vendorController.vendorList.firstWhereOrNull((v) => v.id == item.vendorId);
                   return ListTile(
                     title: Text(item.namaItem),
-                    subtitle: Text('Rp ${item.hargaDasar} - ${vendor?.namaVendor ?? "Vendor Tidak Diketahui"}'),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Collab: Rp ${item.hargaCollab} | Publish: Rp ${item.hargaPublish}'),
+                        Text(vendor?.namaVendor ?? "Vendor Tidak Diketahui",
+                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ],
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -362,7 +371,8 @@ class _ItemTabState extends State<_ItemTab> {
   void _showItemForm(BuildContext context, ItemController controller, VendorController vendorController, {ItemModel? item}) {
     final isEdit = item != null;
     final namaCtrl = TextEditingController(text: item?.namaItem ?? '');
-    final hargaCtrl = TextEditingController(text: item?.hargaDasar.toString() ?? '');
+    final hargaCollabCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaCollab) : '');
+    final hargaPublishCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaPublish) : '');
     int? selectedVendorId = item?.vendorId;
 
     showModalBottomSheet(
@@ -394,7 +404,18 @@ class _ItemTabState extends State<_ItemTab> {
                       onChanged: (val) => setState(() => selectedVendorId = val),
                     ),
                     TextField(controller: namaCtrl, decoration: const InputDecoration(labelText: 'Nama Item')),
-                    TextField(controller: hargaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga Dasar')),
+                    TextField(
+                      controller: hargaCollabCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Beli / Modal (Internal)'),
+                    ),
+                    TextField(
+                      controller: hargaPublishCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Jual / Publish (Klien)'),
+                    ),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () {
@@ -406,7 +427,9 @@ class _ItemTabState extends State<_ItemTab> {
                           id: item?.id,
                           vendorId: selectedVendorId!,
                           namaItem: namaCtrl.text.trim(),
-                          hargaDasar: int.tryParse(hargaCtrl.text.trim()) ?? 0,
+                          hargaDasar: ThousandSeparatorFormatter.parse(hargaCollabCtrl.text),
+                          hargaCollab: ThousandSeparatorFormatter.parse(hargaCollabCtrl.text),
+                          hargaPublish: ThousandSeparatorFormatter.parse(hargaPublishCtrl.text),
                         );
                         if (isEdit) {
                           controller.updateItem(model);
@@ -504,7 +527,7 @@ class _PaketTab extends StatelessWidget {
   void _showPaketForm(BuildContext context, PaketController controller, PaketModel? paket) {
     final bool isEdit = paket != null;
     final namaCtrl = TextEditingController(text: isEdit ? paket.namaPaket : '');
-    final hargaCtrl = TextEditingController(text: isEdit ? paket.hargaPaket.toString() : '');
+    final hargaCtrl = TextEditingController(text: isEdit ? ThousandSeparatorFormatter.format(paket.hargaPaket) : '');
 
     showModalBottomSheet(
       context: context,
@@ -525,13 +548,17 @@ class _PaketTab extends StatelessWidget {
                 Text(isEdit ? 'Edit Paket' : 'Tambah Paket Baru', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
                 TextField(controller: namaCtrl, decoration: const InputDecoration(labelText: 'Nama Paket', border: OutlineInputBorder())),
-                const SizedBox(height: 16),
-                TextField(controller: hargaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga Label (Rp)', border: OutlineInputBorder())),
+                TextField(
+                  controller: hargaCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [ThousandSeparatorFormatter()],
+                  decoration: const InputDecoration(labelText: 'Harga Label (Rp)', border: OutlineInputBorder()),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () {
                     String nama = namaCtrl.text.trim();
-                    int harga = int.tryParse(hargaCtrl.text.trim()) ?? 0;
+                    int harga = ThousandSeparatorFormatter.parse(hargaCtrl.text);
                     if (nama.isEmpty) {
                       Get.snackbar('Error', 'Nama Paket tidak boleh kosong');
                       return;

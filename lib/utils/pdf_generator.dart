@@ -14,12 +14,16 @@ class PdfGenerator {
       KlienModel klien, 
       List<AcaraDetailItemModel> details, 
       List<TerminModel> termins,
-      List<ItemModel> masterItems) async {
+      List<ItemModel> masterItems, {
+      required int totalPublish,
+      required int hargaJualDeal,
+      required int diskonBerkahNPT,
+  }) async {
     
     final pdf = pw.Document();
 
     final totalDibayar = termins.fold(0, (sum, t) => sum + t.nominal);
-    final sisaTagihan = acara.totalBiaya - totalDibayar;
+    final sisaTagihan = hargaJualDeal - totalDibayar;
     
     final String statusText = acara.isLunas ? 'LUNAS' : 'BELUM LUNAS';
     final PdfColor statusColor = acara.isLunas ? PdfColors.green800 : PdfColors.red800;
@@ -27,8 +31,8 @@ class PdfGenerator {
     // Build table data
     List<List<String>> tableData = [];
     for (var d in details) {
-      final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0));
-      tableData.add([item.namaItem, 'Rp ${d.hargaDeal}']);
+      final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
+      tableData.add([item.namaItem, 'Rp ${d.hargaPublish}']);
     }
     if (tableData.isEmpty) {
       tableData.add(['Tidak ada item', '-']);
@@ -82,7 +86,7 @@ class PdfGenerator {
             pw.Text('Daftar Layanan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
-              headers: ['Deskripsi Layanan', 'Harga Deal'],
+              headers: ['Deskripsi Layanan', 'Harga'],
               data: tableData,
               border: pw.TableBorder.all(color: PdfColors.grey400),
               headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
@@ -100,22 +104,43 @@ class PdfGenerator {
               mainAxisAlignment: pw.MainAxisAlignment.end,
               children: [
                 pw.Container(
-                  width: 250,
+                  width: 280,
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
-                          pw.Text('Total Biaya:'),
-                          pw.Text('Rp ${acara.totalBiaya}'),
+                          pw.Text('Total Item (Harga Market):'),
+                          pw.Text('Rp $totalPublish'),
+                        ],
+                      ),
+                      if (diskonBerkahNPT != 0) ...[
+                        pw.SizedBox(height: 6),
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
+                            pw.Text(
+                              diskonBerkahNPT > 0 ? '- Rp $diskonBerkahNPT' : '+ Rp ${diskonBerkahNPT.abs()}',
+                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
+                            ),
+                          ],
+                        ),
+                      ],
+                      pw.Divider(color: PdfColors.grey400),
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text('Grand Total (Harga Deal):', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                          pw.Text('Rp $hargaJualDeal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
                         ],
                       ),
                       pw.SizedBox(height: 8),
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
-                          pw.Text('Total Dibayar:'),
+                          pw.Text('Total Pembayaran:'),
                           pw.Text('Rp $totalDibayar'),
                         ],
                       ),
@@ -131,7 +156,7 @@ class PdfGenerator {
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
-                          pw.Text('Status Pembayaran:'),
+                          pw.Text('Status:'),
                           pw.Text(
                             statusText,
                             style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: statusColor),

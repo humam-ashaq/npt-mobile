@@ -7,7 +7,10 @@ import '../controllers/vendor_controller.dart';
 import '../utils/date_formatter.dart';
 import '../controllers/klien_controller.dart';
 import '../controllers/paket_controller.dart';
+import 'package:flutter/services.dart';
 import '../utils/pdf_generator.dart';
+import '../models/acara_detail_item_model.dart';
+import '../utils/thousand_formatter.dart';
 
 class AcaraDetailPage extends StatefulWidget {
   const AcaraDetailPage({Key? key}) : super(key: key);
@@ -19,6 +22,7 @@ class AcaraDetailPage extends StatefulWidget {
 class _AcaraDetailPageState extends State<AcaraDetailPage> {
   final AcaraController controller = Get.find<AcaraController>();
   late int acaraId;
+  bool _isSummaryExpanded = false;
 
   @override
   void initState() {
@@ -63,26 +67,133 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                     ),
                     Text('Tanggal: ${DateFormatter.format(acara.tanggalAcara)}'),
                     const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Total Biaya: Rp ${acara.totalBiaya}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: acara.isLunas ? Colors.green.shade100 : Colors.orange.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            acara.isLunas ? 'LUNAS' : 'BELUM LUNAS',
-                            style: TextStyle(
-                              color: acara.isLunas ? Colors.green.shade800 : Colors.orange.shade800,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                    const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))
+                          ],
                         ),
-                      ],
-                    ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _isSummaryExpanded = !_isSummaryExpanded;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '📊 Harga Deal: Rp ${ThousandSeparatorFormatter.format(controller.hargaJualDeal.value)} | ${acara.isLunas ? "LUNAS" : "BELUM LUNAS"}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: acara.isLunas ? Colors.green.shade800 : Colors.orange.shade800,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      _isSummaryExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeInOut,
+                              alignment: Alignment.topCenter,
+                              child: _isSummaryExpanded
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Divider(),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('Total Modal (Beli)'),
+                                              Text('Rp ${ThousandSeparatorFormatter.format(controller.totalCollab.value)}'),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text('+ Margin WO (${acara.tipeMargin == 'persentase' ? '${acara.marginWo ?? 0}%' : 'Nominal'})'),
+                                              Text('Rp ${ThousandSeparatorFormatter.format(acara.tipeMargin == 'persentase' ? (controller.totalCollab.value * (acara.marginWo ?? 0) ~/ 100) : (acara.marginWo ?? 0))}'),
+                                            ],
+                                          ),
+                                          const Divider(),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('= Harga Jual Deal', style: TextStyle(fontWeight: FontWeight.bold)),
+                                              Text('Rp ${ThousandSeparatorFormatter.format(controller.hargaJualDeal.value)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('Total Jual (Pasaran)'),
+                                              Text('Rp ${ThousandSeparatorFormatter.format(controller.totalPublish.value)}'),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('Diskon Berkah NPT'),
+                                              Text(
+                                                'Rp ${ThousandSeparatorFormatter.format(controller.diskonBerkahNPT.value)}',
+                                                style: TextStyle(
+                                                  color: controller.diskonBerkahNPT.value < 0 ? Colors.red : Colors.green,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const Divider(),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text('Status Pembayaran:'),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: acara.isLunas ? Colors.green.shade100 : Colors.orange.shade100,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                ),
+                                                child: Text(
+                                                  acara.isLunas ? 'LUNAS' : 'BELUM LUNAS',
+                                                  style: TextStyle(
+                                                    color: acara.isLunas ? Colors.green.shade800 : Colors.orange.shade800,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -109,51 +220,57 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     return Stack(
       children: [
         Obx(() {
+          final acara = controller.currentAcara.value;
+          if (acara == null) return const SizedBox();
+
+          Widget content;
           if (controller.currentDetailItems.isEmpty) {
-            return const Center(child: Text('Belum ada item ditambahkan.'));
-          }
+            content = const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Belum ada item ditambahkan.')));
+          } else {
+            // In-memory grouping by category
+            final groupedDetails = <String, List<dynamic>>{};
+            for (var detail in controller.currentDetailItems) {
+              final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
+              final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
+              final kategori = vendor?.kategori ?? 'Lainnya';
+              groupedDetails.putIfAbsent(kategori, () => []).add(detail);
+            }
 
-          // In-memory grouping by category
-          final groupedDetails = <String, List<dynamic>>{};
-          for (var detail in controller.currentDetailItems) {
-            final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
-            final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
-            final kategori = vendor?.kategori ?? 'Lainnya';
-            groupedDetails.putIfAbsent(kategori, () => []).add(detail);
-          }
+            final categories = groupedDetails.keys.toList();
+            categories.sort();
 
-          final categories = groupedDetails.keys.toList();
-          categories.sort();
+            content = ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final kategori = categories[index];
+                final details = groupedDetails[kategori]!;
 
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
-            itemCount: categories.length,
-            itemBuilder: (context, index) {
-              final kategori = categories[index];
-              final details = groupedDetails[kategori]!;
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    color: Colors.blue.shade50,
-                    child: Text(
-                      'KATEGORI: ${kategori.toUpperCase()}', 
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blueAccent)
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      color: Colors.blue.shade50,
+                      child: Text(
+                        'KATEGORI: ${kategori.toUpperCase()}', 
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blueAccent)
+                      ),
                     ),
-                  ),
-                  ...details.map((detail) {
-                    final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
-                    final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
-                    
-                    return ListTile(
-                      title: Text(itemMaster?.namaItem ?? 'Item Tidak Ditemukan'),
-                      subtitle: Text('Vendor: ${vendor?.namaVendor ?? "-"} | Harga Deal: Rp ${detail.hargaDeal}'),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () {
+                    ...details.map((detail) {
+                      final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
+                      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
+                      
+                      return _InlineEditableItemTile(
+                        detail: detail,
+                        itemName: itemMaster?.namaItem ?? 'Item Tidak Ditemukan',
+                        vendorName: vendor?.namaVendor ?? '-',
+                        onSave: (updatedDetail) {
+                          controller.updateItemInAcara(updatedDetail);
+                        },
+                        onDelete: () {
                           Get.defaultDialog(
                             title: 'Hapus Item',
                             middleText: 'Hapus item ini dari daftar acara?',
@@ -166,12 +283,69 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                             },
                           );
                         },
-                      ),
-                    );
-                  }).toList(),
-                ],
-              );
-            },
+                      );
+                    }).toList(),
+                  ],
+                );
+              },
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 80),
+            children: [
+              // Margin Input Section
+              Container(
+                padding: const EdgeInsets.all(16),
+                color: Colors.grey.shade100,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Pengaturan Margin WO', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            value: acara.tipeMargin,
+                            decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12)),
+                            items: const [
+                              DropdownMenuItem(value: 'nominal', child: Text('Nominal (Rp)')),
+                              DropdownMenuItem(value: 'persentase', child: Text('Persentase (%)')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                controller.updateMargin(acaraId, acara.marginWo ?? 0, val);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: TextFormField(
+                            key: ValueKey('${acara.id}_${acara.marginWo}_${acara.tipeMargin}'),
+                            initialValue: ThousandSeparatorFormatter.format(acara.marginWo ?? 0),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [ThousandSeparatorFormatter()],
+                            decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12)),
+                            onFieldSubmitted: (val) {
+                              int margin = ThousandSeparatorFormatter.parse(val);
+                              controller.updateMargin(acaraId, margin, acara.tipeMargin);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Tekan Enter/Submit pada keyboard untuk menyimpan margin.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              content,
+            ],
           );
         }),
         Positioned(
@@ -200,6 +374,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     );
   }
 
+
   void _showAddItemForm(BuildContext context) {
     final ItemController itemCtrl = Get.find<ItemController>();
     final VendorController vendorCtrl = Get.find<VendorController>();
@@ -207,7 +382,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     String? selectedKategori;
     int? selectedVendorId;
     int? selectedItemId;
-    final hargaCtrl = TextEditingController();
+    final hargaCollabCtrl = TextEditingController();
+    final hargaPublishCtrl = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -253,7 +429,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                           selectedKategori = val;
                           selectedVendorId = null;
                           selectedItemId = null;
-                          hargaCtrl.text = '';
+                          hargaCollabCtrl.text = '';
+                          hargaPublishCtrl.text = '';
                         });
                       },
                     ),
@@ -270,7 +447,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                         setState(() {
                           selectedVendorId = val;
                           selectedItemId = null;
-                          hargaCtrl.text = '';
+                          hargaCollabCtrl.text = '';
+                          hargaPublishCtrl.text = '';
                         });
                       },
                     ),
@@ -288,19 +466,33 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                           selectedItemId = val;
                           final item = itemCtrl.itemList.firstWhereOrNull((i) => i.id == val);
                           if (item != null) {
-                            hargaCtrl.text = item.hargaDasar.toString();
+                            hargaCollabCtrl.text = ThousandSeparatorFormatter.format(item.hargaCollab);
+                            hargaPublishCtrl.text = ThousandSeparatorFormatter.format(item.hargaPublish);
                           }
                         });
                       },
                     ),
                     const SizedBox(height: 16),
                     
-                    TextField(controller: hargaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga Deal', border: OutlineInputBorder())),
+                    TextField(
+                      controller: hargaCollabCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Beli (Modal)', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: hargaPublishCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Jual (Pasaran)', border: OutlineInputBorder()),
+                    ),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: selectedItemId == null ? null : () {
-                        int hargaDeal = int.tryParse(hargaCtrl.text.trim()) ?? 0;
-                        controller.addItemToAcara(acaraId, selectedItemId!, hargaDeal);
+                        int hargaCollab = ThousandSeparatorFormatter.parse(hargaCollabCtrl.text);
+                        int hargaPublish = ThousandSeparatorFormatter.parse(hargaPublishCtrl.text);
+                        controller.addItemToAcara(acaraId, selectedItemId!, hargaCollab, hargaPublish);
                         Get.back();
                       },
                       child: const Text('Simpan'),
@@ -525,6 +717,9 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                 details, 
                 controller.currentTerminList.toList(),
                 itemCtrl.itemList.toList(),
+                totalPublish: controller.totalPublish.value,
+                hargaJualDeal: controller.hargaJualDeal.value,
+                diskonBerkahNPT: controller.diskonBerkahNPT.value,
               );
               await Printing.layoutPdf(
                 onLayout: (format) => pdfBytes,
@@ -546,3 +741,179 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     );
   }
 }
+
+class _InlineEditableItemTile extends StatefulWidget {
+  final AcaraDetailItemModel detail;
+  final String itemName;
+  final String vendorName;
+  final Function(AcaraDetailItemModel) onSave;
+  final VoidCallback onDelete;
+
+  const _InlineEditableItemTile({
+    Key? key,
+    required this.detail,
+    required this.itemName,
+    required this.vendorName,
+    required this.onSave,
+    required this.onDelete,
+  }) : super(key: key);
+
+  @override
+  State<_InlineEditableItemTile> createState() => _InlineEditableItemTileState();
+}
+
+class _InlineEditableItemTileState extends State<_InlineEditableItemTile> {
+  bool _isEditing = false;
+  late TextEditingController _beliCtrl;
+  late TextEditingController _jualCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _beliCtrl = TextEditingController(text: ThousandSeparatorFormatter.format(widget.detail.hargaCollab));
+    _jualCtrl = TextEditingController(text: ThousandSeparatorFormatter.format(widget.detail.hargaPublish));
+  }
+
+  @override
+  void didUpdateWidget(covariant _InlineEditableItemTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isEditing) {
+      if (oldWidget.detail.hargaCollab != widget.detail.hargaCollab) {
+        _beliCtrl.text = ThousandSeparatorFormatter.format(widget.detail.hargaCollab);
+      }
+      if (oldWidget.detail.hargaPublish != widget.detail.hargaPublish) {
+        _jualCtrl.text = ThousandSeparatorFormatter.format(widget.detail.hargaPublish);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _beliCtrl.dispose();
+    _jualCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    int beli = ThousandSeparatorFormatter.parse(_beliCtrl.text);
+    int jual = ThousandSeparatorFormatter.parse(_jualCtrl.text);
+
+    final updated = AcaraDetailItemModel(
+      id: widget.detail.id,
+      acaraId: widget.detail.acaraId,
+      itemId: widget.detail.itemId,
+      hargaDeal: jual, // Legacy sync
+      hargaCollab: beli,
+      hargaPublish: jual,
+    );
+    widget.onSave(updated);
+    setState(() {
+      _isEditing = false;
+    });
+  }
+
+  void _cancel() {
+    _beliCtrl.text = ThousandSeparatorFormatter.format(widget.detail.hargaCollab);
+    _jualCtrl.text = ThousandSeparatorFormatter.format(widget.detail.hargaPublish);
+    setState(() {
+      _isEditing = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isEditing) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(widget.itemName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.save, color: Colors.green),
+                  onPressed: _save,
+                  tooltip: 'Simpan',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.grey),
+                  onPressed: _cancel,
+                  tooltip: 'Batal',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _beliCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandSeparatorFormatter()],
+                    decoration: const InputDecoration(
+                      labelText: 'Harga Beli (Modal)',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: _jualCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandSeparatorFormatter()],
+                    decoration: const InputDecoration(
+                      labelText: 'Harga Jual (Pasaran)',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('Vendor: ${widget.vendorName}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            const Divider(),
+          ],
+        ),
+      );
+    }
+
+    return ListTile(
+      title: Text(widget.itemName, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Beli: Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaCollab)} | Jual: Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaPublish)}'),
+          Text('Vendor: ${widget.vendorName}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.edit, color: Colors.blue),
+            onPressed: () {
+              setState(() {
+                _isEditing = true;
+              });
+            },
+            tooltip: 'Edit Harga Inline',
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.red),
+            onPressed: widget.onDelete,
+            tooltip: 'Hapus Item',
+          ),
+        ],
+      ),
+    );
+  }
+}
+

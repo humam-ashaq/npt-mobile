@@ -6,6 +6,8 @@ class AcaraModel {
   final int? masterPaketId;
   final int totalBiaya;
   final bool statusLunas;
+  final int? marginWo;
+  final String tipeMargin;
 
   AcaraModel({
     this.id,
@@ -15,6 +17,8 @@ class AcaraModel {
     this.masterPaketId,
     required this.totalBiaya,
     required this.statusLunas,
+    this.marginWo,
+    this.tipeMargin = 'nominal',
   });
 
   bool get isLunas => statusLunas;
@@ -28,6 +32,8 @@ class AcaraModel {
       masterPaketId: map['master_paket_id'] as int?,
       totalBiaya: map['total_biaya'] as int,
       statusLunas: (map['status_lunas'] as int) == 1,
+      marginWo: map['margin_wo'] as int?,
+      tipeMargin: map['tipe_margin'] as String? ?? 'nominal',
     );
   }
 
@@ -40,11 +46,13 @@ class AcaraModel {
       'master_paket_id': masterPaketId,
       'total_biaya': totalBiaya,
       'status_lunas': statusLunas ? 1 : 0,
+      'margin_wo': marginWo,
+      'tipe_margin': tipeMargin,
     };
   }
 
   @override
   String toString() {
-    return 'AcaraModel(id: $id, klienId: $klienId, tanggalAcara: $tanggalAcara, tempatAcara: $tempatAcara, masterPaketId: $masterPaketId, totalBiaya: $totalBiaya, statusLunas: $statusLunas)';
+    return 'AcaraModel(id: $id, klienId: $klienId, tanggalAcara: $tanggalAcara, tempatAcara: $tempatAcara, masterPaketId: $masterPaketId, totalBiaya: $totalBiaya, statusLunas: $statusLunas, marginWo: $marginWo, tipeMargin: $tipeMargin)';
   }
 }
