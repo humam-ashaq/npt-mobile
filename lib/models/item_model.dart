@@ -3,16 +3,16 @@ class ItemModel {
   final int vendorId;
   final String namaItem;
   final int hargaDasar;
-  final int hargaCollab;
-  final int hargaPublish;
+  final int? hargaCollab;
+  final int? hargaPublish;
 
   ItemModel({
     this.id,
     required this.vendorId,
     required this.namaItem,
     required this.hargaDasar,
-    required this.hargaCollab,
-    required this.hargaPublish,
+    this.hargaCollab,
+    this.hargaPublish,
   });
 
   factory ItemModel.fromMap(Map<String, dynamic> map) {
@@ -21,8 +21,8 @@ class ItemModel {
       vendorId: map['vendor_id'] as int,
       namaItem: map['nama_item'] as String,
       hargaDasar: map['harga_dasar'] as int,
-      hargaCollab: map['harga_collab'] as int,
-      hargaPublish: map['harga_publish'] as int,
+      hargaCollab: map['harga_collab'] as int?,
+      hargaPublish: map['harga_publish'] as int?,
     );
   }
 
@@ -32,8 +32,8 @@ class ItemModel {
       'vendor_id': vendorId,
       'nama_item': namaItem,
       'harga_dasar': hargaDasar,
-      'harga_collab': hargaCollab,
-      'harga_publish': hargaPublish,
+      'harga_collab': hargaCollab ?? 0,
+      'harga_publish': hargaPublish ?? 0,
     };
   }
 

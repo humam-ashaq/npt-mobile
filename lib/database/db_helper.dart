@@ -26,7 +26,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 5, // Bump version
+      version: 6, // Bump version for Paket Vendor & 2-Page PDF
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
       onUpgrade: _onUpgrade,
@@ -97,6 +97,55 @@ class DbHelper {
         await db.execute('ALTER TABLE acara ADD COLUMN tipe_margin TEXT DEFAULT "nominal"'); 
       } catch (_) {}
     }
+    if (oldVersion < 6) {
+      // 1. Create Paket Vendor tables
+      await db.execute('''
+        CREATE TABLE master_paket_vendor (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          vendor_id INTEGER NOT NULL,
+          nama_paket_vendor TEXT NOT NULL,
+          harga_collab INTEGER NOT NULL DEFAULT 0,
+          harga_publish INTEGER NOT NULL DEFAULT 0,
+          FOREIGN KEY (vendor_id) REFERENCES master_vendor (id) ON DELETE RESTRICT
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE paket_vendor_detail (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          paket_vendor_id INTEGER NOT NULL,
+          item_id INTEGER NOT NULL,
+          FOREIGN KEY (paket_vendor_id) REFERENCES master_paket_vendor (id) ON DELETE CASCADE,
+          FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
+          UNIQUE(paket_vendor_id, item_id)
+        )
+      ''');
+
+      // 2. Migrate acara_detail_item to remove UNIQUE constraint and make item_id nullable
+      await db.execute('''
+        CREATE TABLE acara_detail_item_v6 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          acara_id INTEGER NOT NULL,
+          item_id INTEGER,
+          harga_deal INTEGER NOT NULL,
+          harga_collab INTEGER NOT NULL DEFAULT 0,
+          harga_publish INTEGER NOT NULL DEFAULT 0,
+          paket_vendor_ref_id INTEGER,
+          is_paket_parent INTEGER NOT NULL DEFAULT 0,
+          FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE
+        )
+      ''');
+      
+      // Copy old data
+      await db.execute('''
+        INSERT INTO acara_detail_item_v6 (id, acara_id, item_id, harga_deal, harga_collab, harga_publish)
+        SELECT id, acara_id, item_id, harga_deal, harga_collab, harga_publish FROM acara_detail_item
+      ''');
+      
+      // Drop old and rename
+      await db.execute('DROP TABLE acara_detail_item');
+      await db.execute('ALTER TABLE acara_detail_item_v6 RENAME TO acara_detail_item');
+    }
   }
 
   Future<void> _onCreateV2(Database db, int version) async {
@@ -149,13 +198,13 @@ class DbHelper {
       CREATE TABLE acara_detail_item (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         acara_id INTEGER NOT NULL,
-        item_id INTEGER NOT NULL,
+        item_id INTEGER,
         harga_deal INTEGER NOT NULL,
-        harga_collab INTEGER NOT NULL,
-        harga_publish INTEGER NOT NULL,
-        FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE,
-        FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
-        UNIQUE(acara_id, item_id)
+        harga_collab INTEGER NOT NULL DEFAULT 0,
+        harga_publish INTEGER NOT NULL DEFAULT 0,
+        paket_vendor_ref_id INTEGER,
+        is_paket_parent INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE
       )
     ''');
 
@@ -231,6 +280,29 @@ class DbHelper {
         FOREIGN KEY (paket_id) REFERENCES master_paket (id) ON DELETE CASCADE,
         FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
         UNIQUE(paket_id, item_id)
+      )
+    ''');
+
+    // Create v6 tables for fresh install
+    await db.execute('''
+      CREATE TABLE master_paket_vendor (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vendor_id INTEGER NOT NULL,
+        nama_paket_vendor TEXT NOT NULL,
+        harga_collab INTEGER NOT NULL DEFAULT 0,
+        harga_publish INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (vendor_id) REFERENCES master_vendor (id) ON DELETE RESTRICT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE paket_vendor_detail (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        paket_vendor_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL,
+        FOREIGN KEY (paket_vendor_id) REFERENCES master_paket_vendor (id) ON DELETE CASCADE,
+        FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
+        UNIQUE(paket_vendor_id, item_id)
       )
     ''');
   }
@@ -472,5 +544,58 @@ class DbHelper {
   Future<int> deleteTamu(int id) async {
     Database db = await instance.database;
     return await db.delete('buku_tamu', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- CRUD master_paket_vendor ---
+  Future<int> insertPaketVendor(Map<String, dynamic> paket) async {
+    Database db = await instance.database;
+    return await db.insert('master_paket_vendor', paket);
+  }
+
+  Future<List<Map<String, dynamic>>> getPaketVendorList() async {
+    Database db = await instance.database;
+    return await db.query('master_paket_vendor');
+  }
+
+  Future<List<Map<String, dynamic>>> getPaketVendorsByVendor(int vendorId) async {
+    Database db = await instance.database;
+    return await db.query('master_paket_vendor', where: 'vendor_id = ?', whereArgs: [vendorId]);
+  }
+
+  Future<int> updatePaketVendor(Map<String, dynamic> paket) async {
+    Database db = await instance.database;
+    return await db.update('master_paket_vendor', paket, where: 'id = ?', whereArgs: [paket['id']]);
+  }
+
+  Future<int> deletePaketVendor(int id) async {
+    Database db = await instance.database;
+    return await db.delete('master_paket_vendor', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- CRUD paket_vendor_detail ---
+  Future<int> insertPaketVendorDetail(Map<String, dynamic> detail) async {
+    Database db = await instance.database;
+    return await db.insert('paket_vendor_detail', detail);
+  }
+
+  Future<List<Map<String, dynamic>>> getPaketVendorDetails(int paketVendorId) async {
+    Database db = await instance.database;
+    return await db.query('paket_vendor_detail', where: 'paket_vendor_id = ?', whereArgs: [paketVendorId]);
+  }
+
+  Future<List<Map<String, dynamic>>> getPaketVendorItemsJoined(int paketVendorId) async {
+    Database db = await instance.database;
+    final String query = '''
+      SELECT pvd.id as detail_id, pvd.item_id, i.nama_item, i.harga_dasar, i.harga_collab, i.harga_publish, i.vendor_id
+      FROM paket_vendor_detail pvd
+      JOIN master_item i ON pvd.item_id = i.id
+      WHERE pvd.paket_vendor_id = ?
+    ''';
+    return await db.rawQuery(query, [paketVendorId]);
+  }
+
+  Future<int> deletePaketVendorDetail(int id) async {
+    Database db = await instance.database;
+    return await db.delete('paket_vendor_detail', where: 'id = ?', whereArgs: [id]);
   }
 }

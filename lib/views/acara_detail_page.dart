@@ -7,6 +7,7 @@ import '../controllers/vendor_controller.dart';
 import '../utils/date_formatter.dart';
 import '../controllers/klien_controller.dart';
 import '../controllers/paket_controller.dart';
+import '../controllers/paket_vendor_controller.dart';
 import 'package:flutter/services.dart';
 import '../utils/pdf_generator.dart';
 import '../models/acara_detail_item_model.dart';
@@ -216,6 +217,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
   Widget _buildItemTab() {
     final ItemController itemCtrl = Get.find<ItemController>();
     final VendorController vendorCtrl = Get.find<VendorController>();
+    final PaketVendorController paketVendorCtrl = Get.find<PaketVendorController>();
     
     return Stack(
       children: [
@@ -230,9 +232,16 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
             // In-memory grouping by category
             final groupedDetails = <String, List<dynamic>>{};
             for (var detail in controller.currentDetailItems) {
-              final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
-              final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
-              final kategori = vendor?.kategori ?? 'Lainnya';
+              String kategori = 'Lainnya';
+              if (detail.isPaketParent) {
+                final pv = paketVendorCtrl.paketVendorList.firstWhereOrNull((p) => p.id == detail.paketVendorRefId);
+                final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == pv?.vendorId);
+                kategori = vendor?.kategori ?? 'Lainnya';
+              } else {
+                final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
+                final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
+                kategori = vendor?.kategori ?? 'Lainnya';
+              }
               groupedDetails.putIfAbsent(kategori, () => []).add(detail);
             }
 
@@ -260,30 +269,66 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                       ),
                     ),
                     ...details.map((detail) {
-                      final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
-                      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
-                      
-                      return _InlineEditableItemTile(
-                        detail: detail,
-                        itemName: itemMaster?.namaItem ?? 'Item Tidak Ditemukan',
-                        vendorName: vendor?.namaVendor ?? '-',
-                        onSave: (updatedDetail) {
-                          controller.updateItemInAcara(updatedDetail);
-                        },
-                        onDelete: () {
-                          Get.defaultDialog(
-                            title: 'Hapus Item',
-                            middleText: 'Hapus item ini dari daftar acara?',
-                            textConfirm: 'Hapus',
-                            textCancel: 'Batal',
-                            confirmTextColor: Colors.white,
-                            onConfirm: () {
-                              controller.removeItemFromAcara(detail.id!, acaraId);
-                              Get.back();
-                            },
-                          );
-                        },
-                      );
+                      if (detail.isPaketParent) {
+                        final pv = paketVendorCtrl.paketVendorList.firstWhereOrNull((p) => p.id == detail.paketVendorRefId);
+                        final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == pv?.vendorId);
+                        return _InlineEditableItemTile(
+                          detail: detail,
+                          itemName: '[Paket] ${pv?.namaPaketVendor ?? "Unknown"}',
+                          vendorName: vendor?.namaVendor ?? '-',
+                          onSave: (updatedDetail) { controller.updateItemInAcara(updatedDetail); },
+                          onDelete: () {
+                             Get.defaultDialog(
+                              title: 'Hapus Paket Vendor',
+                              middleText: 'Hapus paket ini beserta isinya dari acara?',
+                              textConfirm: 'Hapus',
+                              textCancel: 'Batal',
+                              confirmTextColor: Colors.white,
+                              onConfirm: () {
+                                controller.removePaketVendorFromAcara(acaraId, detail.paketVendorRefId!);
+                                Get.back();
+                              },
+                            );
+                          },
+                        );
+                      } else if (detail.paketVendorRefId != null) {
+                        final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
+                        return ListTile(
+                          title: Text('  • ${itemMaster?.namaItem ?? "Unknown"}', style: const TextStyle(fontSize: 14)),
+                          subtitle: const Text('    (Item Printilan)'),
+                          trailing: IconButton(
+                             icon: const Icon(Icons.delete, color: Colors.red),
+                             onPressed: () {
+                                controller.removeItemFromAcara(detail.id!, acaraId);
+                             }
+                          ),
+                        );
+                      } else {
+                        final itemMaster = itemCtrl.itemList.firstWhereOrNull((i) => i.id == detail.itemId);
+                        final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == itemMaster?.vendorId);
+                        
+                        return _InlineEditableItemTile(
+                          detail: detail,
+                          itemName: itemMaster?.namaItem ?? 'Item Tidak Ditemukan',
+                          vendorName: vendor?.namaVendor ?? '-',
+                          onSave: (updatedDetail) {
+                            controller.updateItemInAcara(updatedDetail);
+                          },
+                          onDelete: () {
+                            Get.defaultDialog(
+                              title: 'Hapus Item',
+                              middleText: 'Hapus item ini dari daftar acara?',
+                              textConfirm: 'Hapus',
+                              textCancel: 'Batal',
+                              confirmTextColor: Colors.white,
+                              onConfirm: () {
+                                controller.removeItemFromAcara(detail.id!, acaraId);
+                                Get.back();
+                              },
+                            );
+                          },
+                        );
+                      }
                     }).toList(),
                   ],
                 );
@@ -356,21 +401,87 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               FloatingActionButton.extended(
-                heroTag: 'fabPaket',
-                onPressed: () => _showPaketPicker(context),
-                icon: const Icon(Icons.inventory),
-                label: const Text('Pilih dari Paket'),
+                heroTag: 'fabPaketVendor',
+                onPressed: () => _showPaketVendorPicker(context),
+                icon: const Icon(Icons.business_center),
+                label: const Text('Paket Vendor'),
+                backgroundColor: Colors.orange.shade800,
+                foregroundColor: Colors.white,
               ),
               const SizedBox(height: 16),
-              FloatingActionButton(
+              FloatingActionButton.extended(
+                heroTag: 'fabPaketWO',
+                onPressed: () => _showPaketPicker(context),
+                icon: const Icon(Icons.inventory),
+                label: const Text('Paket WO'),
+              ),
+              const SizedBox(height: 16),
+              FloatingActionButton.extended(
                 heroTag: 'fabItem',
                 onPressed: () => _showAddItemForm(context),
-                child: const Icon(Icons.add),
+                icon: const Icon(Icons.add),
+                label: const Text('Item Satuan'),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  void _showPaketVendorPicker(BuildContext context) {
+    final paketCtrl = Get.find<PaketVendorController>();
+    if (paketCtrl.paketVendorList.isEmpty) {
+      Get.snackbar('Info', 'Belum ada data Paket Vendor di Master Data.');
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.0),
+                child: Text('Pilih Paket Vendor', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: paketCtrl.paketVendorList.length,
+                  itemBuilder: (context, index) {
+                    final paket = paketCtrl.paketVendorList[index];
+                    return ListTile(
+                      title: Text(paket.namaPaketVendor),
+                      subtitle: Text('Rp ${ThousandSeparatorFormatter.format(paket.hargaPublish)}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Get.back();
+                        Get.defaultDialog(
+                          title: 'Terapkan Paket Vendor?',
+                          middleText: 'Semua item dari ${paket.namaPaketVendor} akan ditambahkan ke acara ini.',
+                          textConfirm: 'Terapkan',
+                          textCancel: 'Batal',
+                          confirmTextColor: Colors.white,
+                          onConfirm: () {
+                            controller.addPaketVendorToAcara(acaraId, paket.id!);
+                            Get.back();
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -466,8 +577,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                           selectedItemId = val;
                           final item = itemCtrl.itemList.firstWhereOrNull((i) => i.id == val);
                           if (item != null) {
-                            hargaCollabCtrl.text = ThousandSeparatorFormatter.format(item.hargaCollab);
-                            hargaPublishCtrl.text = ThousandSeparatorFormatter.format(item.hargaPublish);
+                            hargaCollabCtrl.text = ThousandSeparatorFormatter.format(item.hargaCollab ?? 0);
+                            hargaPublishCtrl.text = ThousandSeparatorFormatter.format(item.hargaPublish ?? 0);
                           }
                         });
                       },
@@ -713,6 +824,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
       diskonBerkahNPT: controller.diskonBerkahNPT.value,
       isInternal: isInternal,
       vendors: VendorController.to.vendorList.toList(),
+      paketVendors: Get.find<PaketVendorController>().paketVendorList.toList(),
     );
     final prefix = isInternal ? 'Rekap_Internal' : 'Invoice_Klien';
     await Printing.layoutPdf(

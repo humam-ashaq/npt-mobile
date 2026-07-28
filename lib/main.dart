@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'database/db_helper.dart';
 import 'controllers/klien_controller.dart';
 import 'controllers/vendor_controller.dart';
+import 'controllers/paket_vendor_controller.dart';
 import 'controllers/item_controller.dart';
 import 'controllers/acara_controller.dart';
 import 'controllers/tamu_controller.dart';
@@ -29,6 +30,7 @@ void main() async {
   // Inject global controllers for Master Data
   Get.put(KlienController(), permanent: true);
   Get.put(VendorController(), permanent: true);
+  Get.put(PaketVendorController(), permanent: true);
   Get.put(ItemController(), permanent: true);
   Get.put(PaketController(), permanent: true);
   

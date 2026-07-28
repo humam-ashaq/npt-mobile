@@ -8,6 +8,8 @@ import '../models/klien_model.dart';
 import '../models/vendor_model.dart';
 import '../models/item_model.dart';
 import '../models/paket_model.dart';
+import '../models/paket_vendor_model.dart';
+import '../controllers/paket_vendor_controller.dart';
 import 'package:flutter/services.dart';
 import '../utils/thousand_formatter.dart';
 
@@ -17,16 +19,18 @@ class MasterDataPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Master Data'),
           bottom: const TabBar(
+            isScrollable: true,
             tabs: [
               Tab(text: 'Klien'),
               Tab(text: 'Vendor'),
               Tab(text: 'Item'),
-              Tab(text: 'Paket'),
+              Tab(text: 'Paket (WO)'),
+              Tab(text: 'Paket Vendor'),
             ],
           ),
         ),
@@ -36,6 +40,7 @@ class MasterDataPage extends StatelessWidget {
             _VendorTab(),
             _ItemTab(),
             _PaketTab(),
+            _PaketVendorTab(),
           ],
         ),
       ),
@@ -371,8 +376,8 @@ class _ItemTabState extends State<_ItemTab> {
   void _showItemForm(BuildContext context, ItemController controller, VendorController vendorController, {ItemModel? item}) {
     final isEdit = item != null;
     final namaCtrl = TextEditingController(text: item?.namaItem ?? '');
-    final hargaCollabCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaCollab) : '');
-    final hargaPublishCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaPublish) : '');
+    final hargaCollabCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaCollab ?? 0) : '');
+    final hargaPublishCtrl = TextEditingController(text: item != null ? ThousandSeparatorFormatter.format(item.hargaPublish ?? 0) : '');
     int? selectedVendorId = item?.vendorId;
 
     showModalBottomSheet(
@@ -581,6 +586,185 @@ class _PaketTab extends StatelessWidget {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class _PaketVendorTab extends StatelessWidget {
+  const _PaketVendorTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final PaketVendorController controller = Get.find<PaketVendorController>();
+    final VendorController vendorCtrl = Get.find<VendorController>();
+    
+    return Scaffold(
+      body: Obx(() {
+        if (controller.paketVendorList.isEmpty) {
+          return const Center(child: Text('Belum ada data Paket Vendor.'));
+        }
+        
+        final grouped = <String, List<PaketVendorModel>>{};
+        for (var p in controller.paketVendorList) {
+          final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == p.vendorId);
+          final vName = vendor?.namaVendor ?? 'Tanpa Vendor';
+          grouped.putIfAbsent(vName, () => []).add(p);
+        }
+        final vendors = grouped.keys.toList()..sort();
+
+        return ListView.builder(
+          itemCount: vendors.length,
+          itemBuilder: (context, index) {
+            final vName = vendors[index];
+            final pakets = grouped[vName]!;
+            
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  color: Colors.orange.shade50,
+                  child: Text(
+                    'VENDOR: \${vName.toUpperCase()}', 
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange)
+                  ),
+                ),
+                ...pakets.map((paket) {
+                  return ListTile(
+                    title: Text(paket.namaPaketVendor),
+                    subtitle: Text('Beli: Rp \${ThousandSeparatorFormatter.format(paket.hargaCollab)} | Jual: Rp \${ThousandSeparatorFormatter.format(paket.hargaPublish)}'),
+                    onTap: () {
+                      // Currently no detail page for Paket Vendor, just inline edit or delete
+                      _showPaketVendorForm(context, controller, vendorCtrl, paket);
+                    },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.blue),
+                          onPressed: () => _showPaketVendorForm(context, controller, vendorCtrl, paket),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () {
+                            Get.defaultDialog(
+                              title: 'Hapus Paket Vendor',
+                              middleText: 'Yakin ingin menghapus \${paket.namaPaketVendor}?',
+                              textConfirm: 'Hapus',
+                              textCancel: 'Batal',
+                              confirmTextColor: Colors.white,
+                              onConfirm: () {
+                                controller.deletePaketVendor(paket.id!);
+                                Get.back();
+                              },
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ],
+            );
+          },
+        );
+      }),
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'fabPaketVendor',
+        onPressed: () => _showPaketVendorForm(context, controller, vendorCtrl, null),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  void _showPaketVendorForm(BuildContext context, PaketVendorController controller, VendorController vendorCtrl, PaketVendorModel? paket) {
+    final bool isEdit = paket != null;
+    final namaCtrl = TextEditingController(text: isEdit ? paket.namaPaketVendor : '');
+    final hargaCollabCtrl = TextEditingController(text: isEdit ? ThousandSeparatorFormatter.format(paket.hargaCollab) : '');
+    final hargaPublishCtrl = TextEditingController(text: isEdit ? ThousandSeparatorFormatter.format(paket.hargaPublish) : '');
+    int? selectedVendorId = paket?.vendorId;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) {
+            return AnimatedPadding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                top: 16, left: 16, right: 16,
+              ),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(isEdit ? 'Edit Paket Vendor' : 'Tambah Paket Vendor', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<int>(
+                      value: selectedVendorId,
+                      decoration: const InputDecoration(labelText: 'Vendor', border: OutlineInputBorder()),
+                      items: vendorCtrl.vendorList.map((v) {
+                        return DropdownMenuItem(value: v.id, child: Text(v.namaVendor));
+                      }).toList(),
+                      onChanged: (val) => setState(() => selectedVendorId = val),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(controller: namaCtrl, decoration: const InputDecoration(labelText: 'Nama Paket Vendor', border: OutlineInputBorder())),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: hargaCollabCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Beli/Modal (Internal)', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: hargaPublishCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [ThousandSeparatorFormatter()],
+                      decoration: const InputDecoration(labelText: 'Harga Jual/Publish (Klien)', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        if (selectedVendorId == null) {
+                          Get.snackbar('Error', 'Vendor wajib dipilih');
+                          return;
+                        }
+                        String nama = namaCtrl.text.trim();
+                        if (nama.isEmpty) {
+                          Get.snackbar('Error', 'Nama Paket tidak boleh kosong');
+                          return;
+                        }
+                        final model = PaketVendorModel(
+                          id: paket?.id,
+                          vendorId: selectedVendorId!,
+                          namaPaketVendor: nama,
+                          hargaCollab: ThousandSeparatorFormatter.parse(hargaCollabCtrl.text),
+                          hargaPublish: ThousandSeparatorFormatter.parse(hargaPublishCtrl.text),
+                        );
+                        if (isEdit) {
+                          controller.updatePaketVendor(model);
+                        } else {
+                          controller.addPaketVendor(model);
+                        }
+                        Get.back();
+                      },
+                      child: const Text('Simpan'),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            );
+          }
         );
       },
     );

@@ -97,14 +97,56 @@ class AcaraController extends GetxController {
       await loadAcaraDetail(acaraId);
       await loadAcaraList();
     } on DatabaseException catch (e) {
-      if (e.isUniqueConstraintError()) {
-        Get.snackbar('Gagal', 'Item ini sudah ditambahkan ke acara ini.');
-      } else {
-        Get.snackbar('Error', 'Terjadi kesalahan database: $e');
-      }
+      Get.snackbar('Error', 'Terjadi kesalahan database: $e');
     } catch (e) {
       Get.snackbar('Error', 'Terjadi kesalahan: $e');
     }
+  }
+
+  Future<void> addPaketVendorToAcara(int acaraId, int paketVendorId) async {
+    final db = DbHelper.instance;
+    final paketMaps = await db.getPaketVendorList();
+    final paketMap = paketMaps.firstWhereOrNull((p) => p['id'] == paketVendorId);
+    if (paketMap == null) return;
+    
+    final int hCollab = paketMap['harga_collab'];
+    final int hPublish = paketMap['harga_publish'];
+
+    final detailMaps = await db.getPaketVendorDetails(paketVendorId);
+
+    // Insert Parent Row (item_id is null)
+    final parentDetail = AcaraDetailItemModel(
+      acaraId: acaraId,
+      itemId: null,
+      hargaDeal: hPublish,
+      hargaCollab: hCollab,
+      hargaPublish: hPublish,
+      paketVendorRefId: paketVendorId,
+      isPaketParent: true,
+    );
+    await db.insertAcaraDetailItem(parentDetail);
+
+    // Insert Child Rows (item_id is not null)
+    for (var d in detailMaps) {
+      final childDetail = AcaraDetailItemModel(
+        acaraId: acaraId,
+        itemId: d['item_id'],
+        hargaDeal: 0,
+        hargaCollab: 0,
+        hargaPublish: 0,
+        paketVendorRefId: paketVendorId,
+        isPaketParent: false,
+      );
+      try {
+        await db.insertAcaraDetailItem(childDetail);
+      } catch (e) {
+        // Ignore if insert fails
+      }
+    }
+
+    await _recalculateAll(acaraId);
+    await loadAcaraDetail(acaraId);
+    await loadAcaraList();
   }
 
   Future<void> explodePackageIntoAcara(int acaraId, int paketId) async {
@@ -120,8 +162,8 @@ class AcaraController extends GetxController {
           acaraId: acaraId,
           itemId: masterItem.id!,
           hargaDeal: masterItem.hargaDasar,
-          hargaCollab: masterItem.hargaCollab,
-          hargaPublish: masterItem.hargaPublish,
+          hargaCollab: masterItem.hargaCollab ?? 0,
+          hargaPublish: masterItem.hargaPublish ?? 0,
         );
         await DbHelper.instance.insertAcaraDetailItem(detail);
       } on DatabaseException catch (e) {
@@ -142,6 +184,18 @@ class AcaraController extends GetxController {
 
   Future<void> removeItemFromAcara(int detailId, int acaraId) async {
     await DbHelper.instance.deleteAcaraDetailItem(detailId);
+    await _recalculateAll(acaraId);
+    await loadAcaraDetail(acaraId);
+    await loadAcaraList();
+  }
+
+  Future<void> removePaketVendorFromAcara(int acaraId, int paketVendorRefId) async {
+    final items = await DbHelper.instance.getAcaraDetailItems(acaraId);
+    for (var item in items) {
+      if (item.paketVendorRefId == paketVendorRefId) {
+        await DbHelper.instance.deleteAcaraDetailItem(item.id!);
+      }
+    }
     await _recalculateAll(acaraId);
     await loadAcaraDetail(acaraId);
     await loadAcaraList();
