@@ -7,6 +7,7 @@ import 'date_formatter.dart';
 import '../models/acara_detail_item_model.dart';
 import '../models/termin_model.dart';
 import '../models/item_model.dart';
+import '../models/vendor_model.dart';
 
 class PdfGenerator {
   static Future<Uint8List> generateInvoiceV2(
@@ -18,6 +19,8 @@ class PdfGenerator {
       required int totalPublish,
       required int hargaJualDeal,
       required int diskonBerkahNPT,
+      bool isInternal = false,
+      List<VendorModel> vendors = const [],
   }) async {
     
     final pdf = pw.Document();
@@ -28,14 +31,38 @@ class PdfGenerator {
     final String statusText = acara.isLunas ? 'LUNAS' : 'BELUM LUNAS';
     final PdfColor statusColor = acara.isLunas ? PdfColors.green800 : PdfColors.red800;
 
+    // Calculate internal breakdown numbers
+    final int totalCollab = details.fold(0, (sum, d) => sum + d.hargaCollab);
+    final int marginWoValue = acara.tipeMargin == 'persentase'
+        ? (totalCollab * (acara.marginWo ?? 0) ~/ 100)
+        : (acara.marginWo ?? 0);
+    final String marginLabel = acara.tipeMargin == 'persentase'
+        ? '${acara.marginWo ?? 0}%'
+        : 'Nominal';
+
     // Build table data
     List<List<String>> tableData = [];
     for (var d in details) {
-      final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
-      tableData.add([item.namaItem, 'Rp ${d.hargaPublish}']);
+      final item = masterItems.firstWhere(
+        (i) => i.id == d.itemId, 
+        orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0),
+      );
+      if (isInternal) {
+        final vendor = vendors.firstWhere(
+          (v) => v.id == item.vendorId, 
+          orElse: () => VendorModel(id: 0, namaVendor: '-', kategori: '-'),
+        );
+        tableData.add([item.namaItem, vendor.namaVendor, 'Rp ${d.hargaCollab}', 'Rp ${d.hargaPublish}']);
+      } else {
+        tableData.add([item.namaItem, 'Rp ${d.hargaPublish}']);
+      }
     }
     if (tableData.isEmpty) {
-      tableData.add(['Tidak ada item', '-']);
+      if (isInternal) {
+        tableData.add(['Tidak ada item', '-', '-', '-']);
+      } else {
+        tableData.add(['Tidak ada item', '-']);
+      }
     }
 
     pdf.addPage(
@@ -63,11 +90,11 @@ class PdfGenerator {
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
                     pw.Text(
-                      'INVOICE',
+                      isInternal ? 'REKAP INTERNAL' : 'INVOICE',
                       style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800),
                     ),
                     pw.SizedBox(height: 4),
-                    pw.Text('#INV-${acara.id}'),
+                    pw.Text(isInternal ? '#REKAP-${acara.id}' : '#INV-${acara.id}'),
                     pw.Text('Tanggal Acara: ${DateFormatter.format(acara.tanggalAcara)}'),
                   ],
                 ),
@@ -86,16 +113,25 @@ class PdfGenerator {
             pw.Text('Daftar Layanan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
-              headers: ['Deskripsi Layanan', 'Harga'],
+              headers: isInternal 
+                  ? ['Deskripsi Layanan', 'Vendor', 'Harga Beli (Modal)', 'Harga Jual']
+                  : ['Deskripsi Layanan', 'Harga'],
               data: tableData,
               border: pw.TableBorder.all(color: PdfColors.grey400),
               headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
               headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey800),
               cellHeight: 30,
-              cellAlignments: {
-                0: pw.Alignment.centerLeft,
-                1: pw.Alignment.centerRight,
-              },
+              cellAlignments: isInternal
+                  ? {
+                      0: pw.Alignment.centerLeft,
+                      1: pw.Alignment.centerLeft,
+                      2: pw.Alignment.centerRight,
+                      3: pw.Alignment.centerRight,
+                    }
+                  : {
+                      0: pw.Alignment.centerLeft,
+                      1: pw.Alignment.centerRight,
+                    },
             ),
             pw.SizedBox(height: 24),
 
@@ -104,39 +140,87 @@ class PdfGenerator {
               mainAxisAlignment: pw.MainAxisAlignment.end,
               children: [
                 pw.Container(
-                  width: 280,
+                  width: isInternal ? 320 : 280,
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      pw.Row(
-                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                        children: [
-                          pw.Text('Total Item (Harga Market):'),
-                          pw.Text('Rp $totalPublish'),
+                      if (!isInternal) ...[
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Total Item (Harga Market):'),
+                            pw.Text('Rp $totalPublish'),
+                          ],
+                        ),
+                        if (diskonBerkahNPT != 0) ...[
+                          pw.SizedBox(height: 6),
+                          pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            children: [
+                              pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
+                              pw.Text(
+                                diskonBerkahNPT > 0 ? '- Rp $diskonBerkahNPT' : '+ Rp ${diskonBerkahNPT.abs()}',
+                                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
+                              ),
+                            ],
+                          ),
                         ],
-                      ),
-                      if (diskonBerkahNPT != 0) ...[
+                        pw.Divider(color: PdfColors.grey400),
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Grand Total (Harga Deal):', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                            pw.Text('Rp $hargaJualDeal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                          ],
+                        ),
+                        pw.SizedBox(height: 8),
+                      ] else ...[
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Total Modal (Collab):'),
+                            pw.Text('Rp $totalCollab'),
+                          ],
+                        ),
                         pw.SizedBox(height: 6),
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
-                            pw.Text(
-                              diskonBerkahNPT > 0 ? '- Rp $diskonBerkahNPT' : '+ Rp ${diskonBerkahNPT.abs()}',
-                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
-                            ),
+                            pw.Text('+ Margin WO ($marginLabel):'),
+                            pw.Text('Rp $marginWoValue'),
                           ],
                         ),
-                      ],
-                      pw.Divider(color: PdfColors.grey400),
-                      pw.Row(
-                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                        children: [
-                          pw.Text('Grand Total (Harga Deal):', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                          pw.Text('Rp $hargaJualDeal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                        pw.Divider(color: PdfColors.grey400),
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('= Harga Jual Deal:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                            pw.Text('Rp $hargaJualDeal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                          ],
+                        ),
+                        pw.SizedBox(height: 12),
+                        pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Total Jual (Publish):'),
+                            pw.Text('Rp $totalPublish'),
+                          ],
+                        ),
+                        if (diskonBerkahNPT != 0) ...[
+                          pw.SizedBox(height: 6),
+                          pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            children: [
+                              pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
+                              pw.Text(
+                                diskonBerkahNPT > 0 ? '- Rp $diskonBerkahNPT' : '+ Rp ${diskonBerkahNPT.abs()}',
+                                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
+                              ),
+                            ],
+                          ),
                         ],
-                      ),
-                      pw.SizedBox(height: 8),
+                        pw.Divider(color: PdfColors.grey400),
+                      ],
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [

@@ -694,38 +694,58 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     );
   }
 
+  Future<void> _printPdf({required bool isInternal}) async {
+    final acara = controller.currentAcara.value!;
+    final klien = Get.find<KlienController>().klienList.firstWhereOrNull((k) => k.id == acara.klienId);
+    if (klien == null) return;
+    
+    final itemCtrl = Get.find<ItemController>();
+    final details = controller.currentDetailItems.toList();
+    
+    final pdfBytes = await PdfGenerator.generateInvoiceV2(
+      acara, 
+      klien, 
+      details, 
+      controller.currentTerminList.toList(),
+      itemCtrl.itemList.toList(),
+      totalPublish: controller.totalPublish.value,
+      hargaJualDeal: controller.hargaJualDeal.value,
+      diskonBerkahNPT: controller.diskonBerkahNPT.value,
+      isInternal: isInternal,
+      vendors: VendorController.to.vendorList.toList(),
+    );
+    final prefix = isInternal ? 'Rekap_Internal' : 'Invoice_Klien';
+    await Printing.layoutPdf(
+      onLayout: (format) => pdfBytes,
+      name: '${prefix}_WO_${klien.namaPria}_${acara.id}',
+    );
+  }
+
   Widget _buildActionTab() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           ElevatedButton.icon(
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            label: const Text('Cetak Invoice / PDF'),
-            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
-            onPressed: () async {
-              final acara = controller.currentAcara.value!;
-              final klien = Get.find<KlienController>().klienList.firstWhereOrNull((k) => k.id == acara.klienId);
-              if (klien == null) return;
-              
-              final itemCtrl = Get.find<ItemController>();
-              final details = controller.currentDetailItems.toList();
-              
-              final pdfBytes = await PdfGenerator.generateInvoiceV2(
-                acara, 
-                klien, 
-                details, 
-                controller.currentTerminList.toList(),
-                itemCtrl.itemList.toList(),
-                totalPublish: controller.totalPublish.value,
-                hargaJualDeal: controller.hargaJualDeal.value,
-                diskonBerkahNPT: controller.diskonBerkahNPT.value,
-              );
-              await Printing.layoutPdf(
-                onLayout: (format) => pdfBytes,
-                name: 'Invoice_WO_${klien.namaPria}_${acara.id}',
-              );
-            },
+            icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
+            label: const Text('Cetak Invoice Klien'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+            onPressed: () => _printPdf(isInternal: false),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.description, color: Colors.white),
+            label: const Text('Cetak Rekap Internal'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange.shade800,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+            onPressed: () => _printPdf(isInternal: true),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(

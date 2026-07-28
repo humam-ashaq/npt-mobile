@@ -4,6 +4,7 @@ import '../models/vendor_model.dart';
 import '../database/db_helper.dart';
 
 class VendorController extends GetxController {
+  static VendorController get to => Get.find<VendorController>();
   var vendorList = <VendorModel>[].obs;
 
   Map<String, List<VendorModel>> get groupedVendors {

@@ -6,14 +6,30 @@ class ThousandSeparatorFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    // 1. Strip all non-digit characters from the new input
+    // 1. Calculate pure digits before cursor in raw input
+    int cursorIndex = newValue.selection.baseOffset;
+    if (cursorIndex < 0) cursorIndex = 0;
+    if (cursorIndex > newValue.text.length) cursorIndex = newValue.text.length;
+
+    int digitsBeforeCursor = 0;
+    for (int i = 0; i < cursorIndex; i++) {
+      if (RegExp(r'\d').hasMatch(newValue.text[i])) {
+        digitsBeforeCursor++;
+      }
+    }
+
+    // 2. Strip all non-digit characters from the new input
     String digitsOnly = newValue.text.replaceAll(RegExp(r'[^\d]'), '');
+    int originalDigitsLength = digitsOnly.length;
     
-    // 2. Remove leading zeros (except a lone '0')
+    // Remove leading zeros (except a lone '0')
     if (digitsOnly.length > 1) {
       digitsOnly = digitsOnly.replaceAll(RegExp(r'^0+'), '');
       if (digitsOnly.isEmpty) digitsOnly = '0';
     }
+
+    int removedLeadingZeros = originalDigitsLength - digitsOnly.length;
+    digitsBeforeCursor = (digitsBeforeCursor - removedLeadingZeros).clamp(0, digitsOnly.length);
     
     // 3. Insert dots as thousand separators (from right to left)
     //    "1200000" -> "1.200.000"
@@ -25,10 +41,22 @@ class ThousandSeparatorFormatter extends TextInputFormatter {
       formatted += digitsOnly[i];
     }
     
-    // 4. Return the formatted value with cursor at the end
+    // 4. Calculate new cursor position by counting digits
+    int newCursorOffset = 0;
+    int digitCount = 0;
+    for (int i = 0; i < formatted.length; i++) {
+      if (digitCount == digitsBeforeCursor) {
+        break;
+      }
+      if (RegExp(r'\d').hasMatch(formatted[i])) {
+        digitCount++;
+      }
+      newCursorOffset = i + 1;
+    }
+
     return TextEditingValue(
       text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
+      selection: TextSelection.collapsed(offset: newCursorOffset),
     );
   }
 
