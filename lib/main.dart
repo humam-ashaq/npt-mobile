@@ -10,6 +10,7 @@ import 'controllers/item_controller.dart';
 import 'controllers/acara_controller.dart';
 import 'controllers/tamu_controller.dart';
 import 'controllers/paket_controller.dart';
+import 'controllers/pengaturan_wo_controller.dart';
 import 'views/dashboard_page.dart';
 import 'views/master_data_page.dart';
 import 'views/acara_form_page.dart';
@@ -33,6 +34,7 @@ void main() async {
   Get.put(PaketVendorController(), permanent: true);
   Get.put(ItemController(), permanent: true);
   Get.put(PaketController(), permanent: true);
+  Get.put(PengaturanWoController(), permanent: true);
   
   // Inject global controllers for Acara & Tamu
   Get.put(AcaraController(), permanent: true);

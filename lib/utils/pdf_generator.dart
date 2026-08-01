@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/acara_model.dart';
@@ -9,30 +10,99 @@ import '../models/termin_model.dart';
 import '../models/item_model.dart';
 import '../models/vendor_model.dart';
 import '../models/paket_vendor_model.dart';
+import '../models/pengaturan_wo_model.dart';
 import '../utils/thousand_formatter.dart';
 
 class PdfGenerator {
+  static String _getHariIndonesia(int weekday) {
+    switch (weekday) {
+      case 1:
+        return 'Senin';
+      case 2:
+        return 'Selasa';
+      case 3:
+        return 'Rabu';
+      case 4:
+        return 'Kamis';
+      case 5:
+        return 'Jumat';
+      case 6:
+        return 'Sabtu';
+      case 7:
+        return 'Minggu';
+      default:
+        return '';
+    }
+  }
+
+  static String _formatTanggalWithHari(String rawDate) {
+    DateTime? dt = DateTime.tryParse(rawDate);
+    if (dt == null) {
+      final parts = rawDate.split(' ');
+      if (parts.length == 3) {
+        int day = int.tryParse(parts[0]) ?? 1;
+        int year = int.tryParse(parts[2]) ?? DateTime.now().year;
+        final months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'Mei',
+          'Jun',
+          'Jul',
+          'Agu',
+          'Sep',
+          'Okt',
+          'Nov',
+          'Des',
+        ];
+        int month = months.indexOf(parts[1]) + 1;
+        if (month > 0) {
+          dt = DateTime(year, month, day);
+        }
+      }
+    }
+
+    if (dt != null) {
+      return '${_getHariIndonesia(dt.weekday)}, ${DateFormatter.format(rawDate)}';
+    }
+    return DateFormatter.format(rawDate);
+  }
+
   static Future<Uint8List> generateInvoiceV2(
-      AcaraModel acara, 
-      KlienModel klien, 
-      List<AcaraDetailItemModel> details, 
-      List<TerminModel> termins,
-      List<ItemModel> masterItems, {
-      required int totalPublish,
-      required int hargaJualDeal,
-      required int diskonBerkahNPT,
-      bool isInternal = false,
-      List<VendorModel> vendors = const [],
-      List<PaketVendorModel> paketVendors = const [],
+    AcaraModel acara,
+    KlienModel klien,
+    List<AcaraDetailItemModel> details,
+    List<TerminModel> termins,
+    List<ItemModel> masterItems, {
+    required int totalPublish,
+    required int hargaJualDeal,
+    required int diskonBerkahNPT,
+    bool isInternal = false,
+    List<VendorModel> vendors = const [],
+    List<PaketVendorModel> paketVendors = const [],
+    String? noInvoice,
+    PengaturanWoModel? woSettings,
   }) async {
-    
+    pw.ImageProvider? logoImage;
+    try {
+      final ByteData data = await rootBundle.load('assets/images/logo_npt.png');
+      final Uint8List bytes = data.buffer.asUint8List();
+      logoImage = pw.MemoryImage(bytes);
+    } catch (e) {
+      // Fallback to null if asset is missing or fails to load
+      logoImage = null;
+    }
+
     final pdf = pw.Document();
 
     final totalDibayar = termins.fold(0, (sum, t) => sum + t.nominal);
     final sisaTagihan = hargaJualDeal - totalDibayar;
-    
+
     final String statusText = acara.isLunas ? 'LUNAS' : 'BELUM LUNAS';
-    final PdfColor statusColor = acara.isLunas ? PdfColors.green800 : PdfColors.red800;
+    final PdfColor statusColor = acara.isLunas
+        ? PdfColors.green800
+        : PdfColors.red800;
 
     final int totalCollab = details.fold(0, (sum, d) => sum + d.hargaCollab);
     final int marginWoValue = acara.tipeMargin == 'persentase'
@@ -43,103 +113,82 @@ class PdfGenerator {
         : 'Nominal';
 
     // --- PAGE 1 DATA ---
-    final priceCarryingItems = details.where((d) => d.isPaketParent || d.paketVendorRefId == null).toList();
+    final priceCarryingItems = details
+        .where((d) => d.isPaketParent || d.paketVendorRefId == null)
+        .toList();
     final Map<int, List<AcaraDetailItemModel>> vendorGroupedPriceItems = {};
-    
+
     for (var d in priceCarryingItems) {
-       int vendorId = 0;
-       if (d.isPaketParent) {
-          final pv = paketVendors.firstWhere((p) => p.id == d.paketVendorRefId, orElse: () => PaketVendorModel(vendorId: 0, namaPaketVendor: 'Unknown', hargaCollab: 0, hargaPublish: 0));
-          vendorId = pv.vendorId;
-       } else {
-          final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
-          vendorId = item.vendorId;
-       }
-       vendorGroupedPriceItems.putIfAbsent(vendorId, () => []).add(d);
+      int vendorId = 0;
+      if (d.isPaketParent) {
+        final pv = paketVendors.firstWhere(
+          (p) => p.id == d.paketVendorRefId,
+          orElse: () => PaketVendorModel(
+            vendorId: 0,
+            namaPaketVendor: 'Unknown',
+            hargaCollab: 0,
+            hargaPublish: 0,
+          ),
+        );
+        vendorId = pv.vendorId;
+      } else {
+        final item = masterItems.firstWhere(
+          (i) => i.id == d.itemId,
+          orElse: () => ItemModel(
+            vendorId: 0,
+            namaItem: 'Unknown',
+            hargaDasar: 0,
+            hargaCollab: 0,
+            hargaPublish: 0,
+          ),
+        );
+        vendorId = item.vendorId;
+      }
+      vendorGroupedPriceItems.putIfAbsent(vendorId, () => []).add(d);
     }
 
     List<List<String>> tableDataPage1 = [];
     for (var vendorId in vendorGroupedPriceItems.keys) {
-       final vendor = vendors.firstWhere((v) => v.id == vendorId, orElse: () => VendorModel(id: 0, namaVendor: 'Unknown', kategori: 'Lainnya'));
-       final items = vendorGroupedPriceItems[vendorId]!;
-       
-       final int sumBeli = items.fold(0, (sum, d) => sum + d.hargaCollab);
-       final int sumJual = items.fold(0, (sum, d) => sum + d.hargaPublish);
-       
-       if (isInternal) {
-         tableDataPage1.add(['${vendor.kategori} by ${vendor.namaVendor}', 'Rp ${ThousandSeparatorFormatter.format(sumBeli)}', 'Rp ${ThousandSeparatorFormatter.format(sumJual)}']);
-       } else {
-         tableDataPage1.add(['${vendor.kategori} by ${vendor.namaVendor}', 'Rp ${ThousandSeparatorFormatter.format(sumJual)}']);
-       }
+      final vendor = vendors.firstWhere(
+        (v) => v.id == vendorId,
+        orElse: () =>
+            VendorModel(id: 0, namaVendor: 'Unknown', kategori: 'Lainnya'),
+      );
+      final items = vendorGroupedPriceItems[vendorId]!;
+
+      final int sumBeli = items.fold(0, (sum, d) => sum + d.hargaCollab);
+      final int sumJual = items.fold(0, (sum, d) => sum + d.hargaPublish);
+
+      String publishPriceDisplay = sumJual == 0
+          ? 'FREE'
+          : 'Rp ${ThousandSeparatorFormatter.format(sumJual)}';
+      String collabPriceDisplay = sumBeli == 0
+          ? 'FREE'
+          : 'Rp ${ThousandSeparatorFormatter.format(sumBeli)}';
+
+      if (isInternal) {
+        tableDataPage1.add([
+          '${vendor.kategori} by ${vendor.namaVendor}',
+          collabPriceDisplay,
+          publishPriceDisplay,
+        ]);
+      } else {
+        tableDataPage1.add([
+          '${vendor.kategori} by ${vendor.namaVendor}',
+          publishPriceDisplay,
+        ]);
+      }
     }
 
     if (tableDataPage1.isEmpty) {
       if (isInternal) {
-         tableDataPage1.add(['Tidak ada item', '-', '-']);
+        tableDataPage1.add(['Tidak ada item', '-', '-']);
       } else {
-         tableDataPage1.add(['Tidak ada item', '-']);
+        tableDataPage1.add(['Tidak ada item', '-']);
       }
     }
 
-    // --- PAGE 2 DATA ---
-    final Map<int, List<AcaraDetailItemModel>> vendorGroupedAllItems = {};
-    for (var d in details) {
-       int vendorId = 0;
-       if (d.isPaketParent) {
-          final pv = paketVendors.firstWhere((p) => p.id == d.paketVendorRefId, orElse: () => PaketVendorModel(vendorId: 0, namaPaketVendor: 'Unknown', hargaCollab: 0, hargaPublish: 0));
-          vendorId = pv.vendorId;
-       } else {
-          final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
-          vendorId = item.vendorId;
-       }
-       vendorGroupedAllItems.putIfAbsent(vendorId, () => []).add(d);
-    }
-    
-    List<List<String>> tableDataPage2 = [];
-    for (var vendorId in vendorGroupedAllItems.keys) {
-       final vendor = vendors.firstWhere((v) => v.id == vendorId, orElse: () => VendorModel(id: 0, namaVendor: 'Unknown', kategori: 'Lainnya'));
-       final items = vendorGroupedAllItems[vendorId]!;
-       
-       // Vendor Header Row
-       if (isInternal) {
-          tableDataPage2.add(['${vendor.kategori} by ${vendor.namaVendor}', '', '', '']);
-       } else {
-          tableDataPage2.add(['${vendor.kategori} by ${vendor.namaVendor}', '']);
-       }
-
-       for (var d in items) {
-          if (d.isPaketParent) {
-             final pv = paketVendors.firstWhere((p) => p.id == d.paketVendorRefId, orElse: () => PaketVendorModel(vendorId: 0, namaPaketVendor: 'Unknown', hargaCollab: 0, hargaPublish: 0));
-             if (isInternal) {
-               tableDataPage2.add(['  [Paket] ${pv.namaPaketVendor}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaCollab)}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaPublish)}', '']);
-             } else {
-               tableDataPage2.add(['  [Paket] ${pv.namaPaketVendor}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaPublish)}']);
-             }
-          } else if (d.paketVendorRefId != null) {
-             final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
-             if (isInternal) {
-               tableDataPage2.add(['    • ${item.namaItem}', '-', '-', 'Paket']);
-             } else {
-               tableDataPage2.add(['    • ${item.namaItem}', 'Paket']);
-             }
-          } else {
-             final item = masterItems.firstWhere((i) => i.id == d.itemId, orElse: () => ItemModel(vendorId: 0, namaItem: 'Unknown', hargaDasar: 0, hargaCollab: 0, hargaPublish: 0));
-             if (isInternal) {
-               tableDataPage2.add(['  • ${item.namaItem}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaCollab)}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaPublish)}', '']);
-             } else {
-               tableDataPage2.add(['  • ${item.namaItem}', 'Rp ${ThousandSeparatorFormatter.format(d.hargaPublish)}']);
-             }
-          }
-       }
-    }
-
-    if (tableDataPage2.isEmpty) {
-      if (isInternal) {
-         tableDataPage2.add(['Tidak ada item', '-', '-', '-']);
-      } else {
-         tableDataPage2.add(['Tidak ada item', '-']);
-      }
-    }
+    // --- PAGE 2 DATA HAS BEEN MOVED DOWN ---
 
     // Builder Helper
     pw.Widget buildHeader() {
@@ -147,31 +196,157 @@ class PdfGenerator {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
+          // Left Column
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
+              if (logoImage != null)
+                pw.Image(logoImage, height: 60)
+              else
+                pw.Container(
+                  width: 80,
+                  height: 80,
+                  color: PdfColors.grey300,
+                  child: pw.Center(child: pw.Text('LOGO')),
+                ),
+              pw.SizedBox(height: 16),
+              pw.Text('KLIEN:', style: pw.TextStyle(color: PdfColors.grey600)),
               pw.Text(
-                'NPT Wedding Organizer',
-                style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
+                klien.displayName,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
-              pw.SizedBox(height: 4),
-              pw.Text('Solusi Pernikahan Impian Anda'),
+              pw.Text(
+                klien.alamat ?? '-',
+                style: const pw.TextStyle(fontSize: 10),
+              ),
+              if (klien.kontak.isNotEmpty)
+                pw.Text(klien.kontak, style: const pw.TextStyle(fontSize: 10)),
             ],
           ),
+
+          // Right Column
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
+              // 1. Invoice Block
               pw.Text(
                 isInternal ? 'REKAP INTERNAL' : 'INVOICE',
-                style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800),
+                style: pw.TextStyle(
+                  fontSize: 24,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.blueGrey800,
+                  letterSpacing: 2,
+                ),
               ),
-              pw.SizedBox(height: 4),
-              pw.Text(isInternal ? '#REKAP-${acara.id}' : '#INV-${acara.id}'),
-              pw.Text('Tanggal Acara: ${DateFormatter.format(acara.tanggalAcara)}'),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                isInternal
+                    ? '#REKAP-${acara.id}'
+                    : (noInvoice ?? '#INV-${acara.id}'),
+                style: pw.TextStyle(
+                  fontSize: 12,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.grey700,
+                ),
+              ),
+              pw.Text(
+                DateFormatter.format(DateTime.now().toIso8601String()),
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 12,
+                  color: PdfColors.grey700,
+                ),
+              ),
+
+              // 2. Spacer
+              pw.SizedBox(height: 16),
+
+              // 3. Unified Informasi Block
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(
+                    'INFORMASI:',
+                    style: pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold,
+                      fontSize: 10,
+                    ),
+                  ),
+                  pw.Text(
+                    'Hari, Tanggal Acara: ${_formatTanggalWithHari(acara.tanggalAcara)}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                  pw.Text(
+                    'Waktu Acara: ${acara.waktuAcara?.isNotEmpty == true ? acara.waktuAcara! : '-'}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                  if (!isInternal && woSettings != null) ...[
+                    pw.SizedBox(height: 6),
+                    pw.Text(
+                      'REKENING NIKAHAN PROJECT TEGAL',
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        fontSize: 10,
+                      ),
+                    ),
+                    pw.Text(
+                      woSettings.bankAccountNumber,
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      woSettings.bankName,
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      'A/N ${woSettings.bankAccountName}',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ],
       );
+    }
+
+    pw.Widget buildPage2Header() {
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          logoImage != null
+              ? pw.Image(logoImage, height: 60)
+              : pw.Container(
+                  width: 80,
+                  height: 80,
+                  color: PdfColors.grey300,
+                  child: pw.Center(
+                    child: pw.Text(
+                      'LOGO NPT',
+                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                    ),
+                  ),
+                ),
+          pw.SizedBox(height: 16),
+          pw.Center(
+            child: pw.Text(
+              'RINCIAN',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 18),
+            ),
+          ),
+        ],
+      );
+    }
+
+    pw.Widget dynamicHeader(pw.Context context) {
+      if (context.pageNumber == 1) {
+        return buildHeader();
+      } else {
+        return buildPage2Header();
+      }
     }
 
     // --- RENDER PAGE 1 (Ringkasan Pembayaran) ---
@@ -179,30 +354,32 @@ class PdfGenerator {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
+        header: dynamicHeader,
         build: (pw.Context context) {
           return [
-            buildHeader(),
-            pw.SizedBox(height: 24),
-            pw.Text('Detail Klien:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 4),
-            pw.Text('Nama: ${klien.displayName}'),
-            pw.Text('Kontak: ${klien.kontak}'),
-            pw.SizedBox(height: 24),
-            
-            pw.Text('Ringkasan Vendor:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
-            pw.SizedBox(height: 8),
+            pw.SizedBox(height: 32),
+
             pw.TableHelper.fromTextArray(
-              headers: isInternal 
-                  ? ['Kategori / Vendor', 'Total Modal (Beli)', 'Total Jual']
-                  : ['Kategori / Vendor', 'Total Harga'],
+              headers: isInternal
+                  ? ['Deskripsi', 'Harga Beli', 'Harga Jual']
+                  : ['Deskripsi', 'Harga'],
               data: tableDataPage1,
               border: pw.TableBorder.all(color: PdfColors.grey400),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey800),
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+              ),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.blueGrey800,
+              ),
               cellHeight: 30,
               cellAlignments: isInternal
-                  ? { 0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight, 2: pw.Alignment.centerRight }
-                  : { 0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight },
+                  ? {
+                      0: pw.Alignment.centerLeft,
+                      1: pw.Alignment.centerRight,
+                      2: pw.Alignment.centerRight,
+                    }
+                  : {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight},
             ),
             pw.SizedBox(height: 24),
 
@@ -220,18 +397,35 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('Total Item (Harga Market):'),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(totalPublish)}'),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(totalPublish)}',
+                            ),
                           ],
                         ),
                         if (diskonBerkahNPT != 0) ...[
                           pw.SizedBox(height: 6),
                           pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                                pw.MainAxisAlignment.spaceBetween,
                             children: [
-                              pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
                               pw.Text(
-                                diskonBerkahNPT > 0 ? '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}' : '+ Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT.abs())}',
-                                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
+                                'Diskon Berkah NPT:',
+                                style: pw.TextStyle(
+                                  color: diskonBerkahNPT < 0
+                                      ? PdfColors.red800
+                                      : PdfColors.green800,
+                                ),
+                              ),
+                              pw.Text(
+                                diskonBerkahNPT > 0
+                                    ? '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}'
+                                    : '+ Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT.abs())}',
+                                style: pw.TextStyle(
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: diskonBerkahNPT < 0
+                                      ? PdfColors.red800
+                                      : PdfColors.green800,
+                                ),
                               ),
                             ],
                           ),
@@ -240,8 +434,19 @@ class PdfGenerator {
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Grand Total (Harga Deal):', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(hargaJualDeal)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                            pw.Text(
+                              'Grand Total (Harga Deal):',
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(hargaJualDeal)}',
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
                           ],
                         ),
                         pw.SizedBox(height: 8),
@@ -250,7 +455,9 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('Total Modal (Collab):'),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(totalCollab)}'),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(totalCollab)}',
+                            ),
                           ],
                         ),
                         pw.SizedBox(height: 6),
@@ -258,15 +465,28 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('+ Margin WO ($marginLabel):'),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(marginWoValue)}'),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(marginWoValue)}',
+                            ),
                           ],
                         ),
                         pw.Divider(color: PdfColors.grey400),
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('= Harga Jual Deal:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(hargaJualDeal)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+                            pw.Text(
+                              '= Harga Jual Deal:',
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(hargaJualDeal)}',
+                              style: pw.TextStyle(
+                                fontWeight: pw.FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
                           ],
                         ),
                         pw.SizedBox(height: 12),
@@ -274,18 +494,35 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('Total Jual (Publish):'),
-                            pw.Text('Rp ${ThousandSeparatorFormatter.format(totalPublish)}'),
+                            pw.Text(
+                              'Rp ${ThousandSeparatorFormatter.format(totalPublish)}',
+                            ),
                           ],
                         ),
                         if (diskonBerkahNPT != 0) ...[
                           pw.SizedBox(height: 6),
                           pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                                pw.MainAxisAlignment.spaceBetween,
                             children: [
-                              pw.Text('Diskon Berkah NPT:', style: pw.TextStyle(color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800)),
                               pw.Text(
-                                diskonBerkahNPT > 0 ? '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}' : '+ Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT.abs())}',
-                                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: diskonBerkahNPT < 0 ? PdfColors.red800 : PdfColors.green800),
+                                'Diskon Berkah NPT:',
+                                style: pw.TextStyle(
+                                  color: diskonBerkahNPT < 0
+                                      ? PdfColors.red800
+                                      : PdfColors.green800,
+                                ),
+                              ),
+                              pw.Text(
+                                diskonBerkahNPT > 0
+                                    ? '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}'
+                                    : '+ Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT.abs())}',
+                                style: pw.TextStyle(
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: diskonBerkahNPT < 0
+                                      ? PdfColors.red800
+                                      : PdfColors.green800,
+                                ),
                               ),
                             ],
                           ),
@@ -296,15 +533,23 @@ class PdfGenerator {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text('Total Pembayaran:'),
-                          pw.Text('Rp ${ThousandSeparatorFormatter.format(totalDibayar)}'),
+                          pw.Text(
+                            'Rp ${ThousandSeparatorFormatter.format(totalDibayar)}',
+                          ),
                         ],
                       ),
                       pw.Divider(color: PdfColors.grey400),
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
-                          pw.Text('Sisa Tagihan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                          pw.Text('Rp ${ThousandSeparatorFormatter.format(sisaTagihan > 0 ? sisaTagihan : 0)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                          pw.Text(
+                            'Sisa Tagihan:',
+                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                          ),
+                          pw.Text(
+                            'Rp ${ThousandSeparatorFormatter.format(sisaTagihan > 0 ? sisaTagihan : 0)}',
+                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                          ),
                         ],
                       ),
                       pw.SizedBox(height: 16),
@@ -314,7 +559,10 @@ class PdfGenerator {
                           pw.Text('Status:'),
                           pw.Text(
                             statusText,
-                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: statusColor),
+                            style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              color: statusColor,
+                            ),
                           ),
                         ],
                       ),
@@ -333,34 +581,160 @@ class PdfGenerator {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
+        header: dynamicHeader,
         build: (pw.Context context) {
-          return [
-            buildHeader(),
-            pw.SizedBox(height: 24),
-            pw.Text('Rincian Layanan / Printilan:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
-            pw.SizedBox(height: 8),
-            pw.TableHelper.fromTextArray(
-              headers: isInternal 
-                  ? ['Deskripsi Layanan', 'Harga Beli (Modal)', 'Harga Jual', 'Keterangan']
-                  : ['Deskripsi Layanan', 'Harga'],
-              data: tableDataPage2,
-              border: pw.TableBorder.all(color: PdfColors.grey400),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey800),
-              cellHeight: 25,
-              cellAlignments: isInternal
-                  ? { 0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight, 2: pw.Alignment.centerRight, 3: pw.Alignment.center }
-                  : { 0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight },
-            ),
-            pw.SizedBox(height: 32),
+          List<pw.Widget> page2Widgets = [];
+          page2Widgets.add(pw.SizedBox(height: 16));
+
+          final Map<int, List<AcaraDetailItemModel>> vendorGroupedAllItems = {};
+          for (var d in details) {
+            int vendorId = 0;
+            if (d.isPaketParent) {
+              final pv = paketVendors.firstWhere(
+                (p) => p.id == d.paketVendorRefId,
+                orElse: () => PaketVendorModel(
+                  vendorId: 0,
+                  namaPaketVendor: 'Unknown',
+                  hargaCollab: 0,
+                  hargaPublish: 0,
+                ),
+              );
+              vendorId = pv.vendorId;
+            } else {
+              final item = masterItems.firstWhere(
+                (i) => i.id == d.itemId,
+                orElse: () => ItemModel(
+                  vendorId: 0,
+                  namaItem: 'Unknown',
+                  hargaDasar: 0,
+                  hargaCollab: 0,
+                  hargaPublish: 0,
+                ),
+              );
+              vendorId = item.vendorId;
+            }
+            vendorGroupedAllItems.putIfAbsent(vendorId, () => []).add(d);
+          }
+
+          if (vendorGroupedAllItems.isEmpty) {
+            page2Widgets.add(pw.Text('Tidak ada rincian item.'));
+          } else {
+            List<pw.Widget> vendorBlocks = [];
+
+            for (var vendorId in vendorGroupedAllItems.keys) {
+              final vendor = vendors.firstWhere(
+                (v) => v.id == vendorId,
+                orElse: () => VendorModel(
+                  id: 0,
+                  namaVendor: 'Unknown',
+                  kategori: 'Lainnya',
+                ),
+              );
+              final items = vendorGroupedAllItems[vendorId]!;
+
+              List<pw.Widget> currentVendorWidgets = [];
+
+              currentVendorWidgets.add(
+                pw.Text(
+                  '${vendor.kategori} by ${vendor.namaVendor}',
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+              );
+              currentVendorWidgets.add(pw.SizedBox(height: 4));
+
+              for (var d in items) {
+                pw.Widget itemTextWidget;
+                if (d.isPaketParent) {
+                  final pv = paketVendors.firstWhere(
+                    (p) => p.id == d.paketVendorRefId,
+                    orElse: () => PaketVendorModel(
+                      vendorId: 0,
+                      namaPaketVendor: 'Unknown',
+                      hargaCollab: 0,
+                      hargaPublish: 0,
+                    ),
+                  );
+                  itemTextWidget = pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 12),
+                    child: pw.Text('• [Paket] ${pv.namaPaketVendor}'),
+                  );
+                } else if (d.paketVendorRefId != null) {
+                  final item = masterItems.firstWhere(
+                    (i) => i.id == d.itemId,
+                    orElse: () => ItemModel(
+                      vendorId: 0,
+                      namaItem: 'Unknown',
+                      hargaDasar: 0,
+                      hargaCollab: 0,
+                      hargaPublish: 0,
+                    ),
+                  );
+                  itemTextWidget = pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 24),
+                    child: pw.Text('• ${item.namaItem}'),
+                  );
+                } else {
+                  final item = masterItems.firstWhere(
+                    (i) => i.id == d.itemId,
+                    orElse: () => ItemModel(
+                      vendorId: 0,
+                      namaItem: 'Unknown',
+                      hargaDasar: 0,
+                      hargaCollab: 0,
+                      hargaPublish: 0,
+                    ),
+                  );
+                  itemTextWidget = pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 12),
+                    child: pw.Text('• ${item.namaItem}'),
+                  );
+                }
+                currentVendorWidgets.add(itemTextWidget);
+                currentVendorWidgets.add(pw.SizedBox(height: 2));
+              }
+
+              vendorBlocks.add(
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: currentVendorWidgets,
+                ),
+              );
+            }
+
+            for (int i = 0; i < vendorBlocks.length; i += 2) {
+              page2Widgets.add(
+                pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Expanded(child: vendorBlocks[i]),
+                    pw.SizedBox(width: 16),
+                    pw.Expanded(
+                      child: i + 1 < vendorBlocks.length
+                          ? vendorBlocks[i + 1]
+                          : pw.SizedBox(),
+                    ),
+                  ],
+                ),
+              );
+              page2Widgets.add(pw.SizedBox(height: 16));
+            }
+          }
+
+          page2Widgets.add(pw.SizedBox(height: 32));
+          page2Widgets.add(
             pw.Center(
               child: pw.Text(
                 'Terima kasih telah mempercayakan momen spesial Anda kepada kami.',
-                style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+                style: const pw.TextStyle(
+                  fontSize: 12,
+                  color: PdfColors.grey700,
+                ),
                 textAlign: pw.TextAlign.center,
               ),
             ),
-          ];
+          );
+
+          return page2Widgets;
         },
       ),
     );

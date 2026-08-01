@@ -29,10 +29,11 @@ class AcaraController extends GetxController {
     acaraListJoined.value = list;
   }
 
-  Future<int> createAcara(int klienId, String tanggalAcara, {String? tempatAcara, int? masterPaketId}) async {
+  Future<int> createAcara(int klienId, String tanggalAcara, {String? waktuAcara, String? tempatAcara, int? masterPaketId}) async {
     final newAcara = AcaraModel(
       klienId: klienId,
       tanggalAcara: tanggalAcara,
+      waktuAcara: waktuAcara,
       tempatAcara: tempatAcara,
       masterPaketId: masterPaketId,
       totalBiaya: 0,
@@ -46,6 +47,28 @@ class AcaraController extends GetxController {
     
     await loadAcaraList();
     return id;
+  }
+
+  Future<void> updateAcara(int id, int klienId, String tanggalAcara, {String? waktuAcara, String? tempatAcara, int? masterPaketId}) async {
+    final existing = currentAcara.value;
+    if (existing == null) return;
+    
+    final updated = AcaraModel(
+      id: id,
+      klienId: klienId,
+      tanggalAcara: tanggalAcara,
+      waktuAcara: waktuAcara,
+      tempatAcara: tempatAcara,
+      masterPaketId: masterPaketId,
+      totalBiaya: existing.totalBiaya,
+      statusLunas: existing.statusLunas,
+      marginWo: existing.marginWo,
+      tipeMargin: existing.tipeMargin,
+    );
+    
+    await DbHelper.instance.updateAcara(updated);
+    await loadAcaraDetail(id);
+    await loadAcaraList();
   }
 
   Future<void> loadAcaraDetail(int acaraId) async {

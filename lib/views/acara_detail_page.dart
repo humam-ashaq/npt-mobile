@@ -8,6 +8,7 @@ import '../utils/date_formatter.dart';
 import '../controllers/klien_controller.dart';
 import '../controllers/paket_controller.dart';
 import '../controllers/paket_vendor_controller.dart';
+import '../controllers/pengaturan_wo_controller.dart';
 import 'package:flutter/services.dart';
 import '../utils/pdf_generator.dart';
 import '../models/acara_detail_item_model.dart';
@@ -46,6 +47,18 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
               Tab(text: 'Aksi Cepat'),
             ],
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'Edit Acara',
+              onPressed: () {
+                final acara = controller.currentAcara.value;
+                if (acara != null) {
+                  _showEditAcaraForm(context, acara);
+                }
+              },
+            ),
+          ],
         ),
         body: Obx(() {
           if (controller.currentAcara.value == null) {
@@ -67,6 +80,10 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     Text('Tanggal: ${DateFormatter.format(acara.tanggalAcara)}'),
+                    if (acara.waktuAcara != null && acara.waktuAcara!.isNotEmpty)
+                      Text('Waktu: ${acara.waktuAcara}'),
+                    if (acara.tempatAcara != null && acara.tempatAcara!.isNotEmpty)
+                      Text('Tempat: ${acara.tempatAcara}'),
                     const SizedBox(height: 8),
                     const SizedBox(height: 16),
                       Container(
@@ -486,6 +503,68 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
   }
 
 
+  void _showEditAcaraForm(BuildContext context, dynamic acara) {
+    final tanggalCtrl = TextEditingController(text: acara.tanggalAcara);
+    final waktuCtrl = TextEditingController(text: acara.waktuAcara ?? '');
+    final tempatCtrl = TextEditingController(text: acara.tempatAcara ?? '');
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            top: 16, left: 16, right: 16,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Edit Informasi Acara', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: tanggalCtrl,
+                  decoration: const InputDecoration(labelText: 'Tanggal Acara', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: waktuCtrl,
+                  decoration: const InputDecoration(labelText: 'Waktu Acara (contoh: 07.00-14.00 WIB)', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: tempatCtrl,
+                  decoration: const InputDecoration(labelText: 'Tempat Acara', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    controller.updateAcara(
+                      acara.id, 
+                      acara.klienId, 
+                      tanggalCtrl.text.trim(),
+                      waktuAcara: waktuCtrl.text.trim().isEmpty ? null : waktuCtrl.text.trim(),
+                      tempatAcara: tempatCtrl.text.trim().isEmpty ? null : tempatCtrl.text.trim(),
+                      masterPaketId: acara.masterPaketId,
+                    );
+                    Get.back();
+                  },
+                  child: const Text('Simpan Perubahan'),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showAddItemForm(BuildContext context) {
     final ItemController itemCtrl = Get.find<ItemController>();
     final VendorController vendorCtrl = Get.find<VendorController>();
@@ -813,6 +892,9 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     final itemCtrl = Get.find<ItemController>();
     final details = controller.currentDetailItems.toList();
     
+    int urutanInvoice = controller.currentTerminList.length + 1;
+    String autoInvoiceNo = 'INV-${acara.id.toString().padLeft(3, '0')}-${urutanInvoice.toString().padLeft(2, '0')}';
+
     final pdfBytes = await PdfGenerator.generateInvoiceV2(
       acara, 
       klien, 
@@ -825,6 +907,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
       isInternal: isInternal,
       vendors: VendorController.to.vendorList.toList(),
       paketVendors: Get.find<PaketVendorController>().paketVendorList.toList(),
+      noInvoice: autoInvoiceNo,
+      woSettings: Get.find<PengaturanWoController>().settings.value,
     );
     final prefix = isInternal ? 'Rekap_Internal' : 'Invoice_Klien';
     await Printing.layoutPdf(
@@ -1016,13 +1100,20 @@ class _InlineEditableItemTileState extends State<_InlineEditableItemTile> {
         ),
       );
     }
+  
+    String jualDisplay = widget.detail.hargaPublish == 0 
+        ? 'FREE' 
+        : 'Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaPublish)}';
+    String beliDisplay = widget.detail.hargaCollab == 0 
+        ? 'FREE' 
+        : 'Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaCollab)}';
 
     return ListTile(
       title: Text(widget.itemName, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Beli: Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaCollab)} | Jual: Rp ${ThousandSeparatorFormatter.format(widget.detail.hargaPublish)}'),
+          Text('Beli: $beliDisplay | Jual: $jualDisplay'),
           Text('Vendor: ${widget.vendorName}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),

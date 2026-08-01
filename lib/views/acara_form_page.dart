@@ -24,6 +24,7 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
   int? _selectedMasterPaketId;
 
   final _tanggalCtrl = TextEditingController();
+  final _waktuAcaraCtrl = TextEditingController();
   final _priaCtrl = TextEditingController();
   final _wanitaCtrl = TextEditingController();
   final _kontakCtrl = TextEditingController();
@@ -64,14 +65,14 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
       }
 
       int newId = await klienController.addKlienAndReturnId(pria, wanita, kontak, alamat: alamat.isEmpty ? null : alamat);
-      int acaraId = await acaraController.createAcara(newId, tgl, tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
+      int acaraId = await acaraController.createAcara(newId, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
       Get.offNamed('/acara-detail', arguments: acaraId);
     } else {
       if (_selectedKlienId == null) {
         Get.snackbar('Error', 'Silakan pilih Klien Master');
         return;
       }
-      int acaraId = await acaraController.createAcara(_selectedKlienId!, tgl, tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
+      int acaraId = await acaraController.createAcara(_selectedKlienId!, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
       Get.offNamed('/acara-detail', arguments: acaraId);
     }
   }
@@ -141,6 +142,14 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
                     icon: const Icon(Icons.calendar_today),
                     onPressed: _pickDate,
                   ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _waktuAcaraCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Waktu Acara (contoh: 07.00-14.00 WIB)',
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),

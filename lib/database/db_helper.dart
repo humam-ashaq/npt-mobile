@@ -26,7 +26,8 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 6, // Bump version for Paket Vendor & 2-Page PDF
+      version: 7, // Bump version for pengaturan_wo and waktu_acara
+
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
       onUpgrade: _onUpgrade,
@@ -146,6 +147,30 @@ class DbHelper {
       await db.execute('DROP TABLE acara_detail_item');
       await db.execute('ALTER TABLE acara_detail_item_v6 RENAME TO acara_detail_item');
     }
+    if (oldVersion < 7) {
+      // 1. Create singleton WO Settings table
+      await db.execute('''
+        CREATE TABLE pengaturan_wo (
+          id INTEGER PRIMARY KEY,
+          bank_name TEXT,
+          bank_account_number TEXT,
+          bank_account_name TEXT,
+          syarat_ketentuan TEXT
+        )
+      ''');
+      await db.insert('pengaturan_wo', {
+        'id': 1,
+        'bank_name': '',
+        'bank_account_number': '',
+        'bank_account_name': '',
+        'syarat_ketentuan': '',
+      });
+
+      // 2. Add waktu_acara to acara table
+      try {
+        await db.execute('ALTER TABLE acara ADD COLUMN waktu_acara TEXT');
+      } catch (_) {}
+    }
   }
 
   Future<void> _onCreateV2(Database db, int version) async {
@@ -184,6 +209,7 @@ class DbHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         klien_id INTEGER NOT NULL,
         tanggal_acara TEXT NOT NULL,
+        waktu_acara TEXT,
         tempat_acara TEXT,
         master_paket_id INTEGER,
         total_biaya INTEGER NOT NULL,
@@ -305,6 +331,24 @@ class DbHelper {
         UNIQUE(paket_vendor_id, item_id)
       )
     ''');
+
+    // Create v7 tables for fresh install
+    await db.execute('''
+      CREATE TABLE pengaturan_wo (
+        id INTEGER PRIMARY KEY,
+        bank_name TEXT,
+        bank_account_number TEXT,
+        bank_account_name TEXT,
+        syarat_ketentuan TEXT
+      )
+    ''');
+    await db.insert('pengaturan_wo', {
+      'id': 1,
+      'bank_name': '',
+      'bank_account_number': '',
+      'bank_account_name': '',
+      'syarat_ketentuan': '',
+    });
   }
 
   // --- CRUD master_klien ---
@@ -597,5 +641,18 @@ class DbHelper {
   Future<int> deletePaketVendorDetail(int id) async {
     Database db = await instance.database;
     return await db.delete('paket_vendor_detail', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- CRUD pengaturan_wo ---
+  Future<Map<String, dynamic>?> getPengaturanWo() async {
+    Database db = await instance.database;
+    final List<Map<String, dynamic>> maps = await db.query('pengaturan_wo', where: 'id = ?', whereArgs: [1]);
+    if (maps.isNotEmpty) return maps.first;
+    return null;
+  }
+
+  Future<int> updatePengaturanWo(Map<String, dynamic> data) async {
+    Database db = await instance.database;
+    return await db.update('pengaturan_wo', data, where: 'id = ?', whereArgs: [1]);
   }
 }
