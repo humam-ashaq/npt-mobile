@@ -5,6 +5,37 @@ import '../database/db_helper.dart';
 
 class KlienController extends GetxController {
   var klienList = <KlienModel>[].obs;
+  var searchKlienQuery = ''.obs;
+
+  var currentKlienPage = 1.obs;
+  final int klienItemsPerPage = 10;
+
+  List<KlienModel> get paginatedKlienList {
+    var filtered = klienList.where((klien) {
+      final search = searchKlienQuery.value.toLowerCase();
+      final clientName = ('${klien.namaPria} & ${klien.namaWanita}').toLowerCase();
+      return clientName.contains(search) || klien.kontak.toLowerCase().contains(search);
+    }).toList();
+
+    filtered.sort((a, b) {
+      String nameA = ('${a.namaPria} & ${a.namaWanita}').toLowerCase();
+      String nameB = ('${b.namaPria} & ${b.namaWanita}').toLowerCase();
+      return nameA.compareTo(nameB);
+    });
+
+    int startIndex = (currentKlienPage.value - 1) * klienItemsPerPage;
+    return filtered.skip(startIndex).take(klienItemsPerPage).toList();
+  }
+
+  int get totalKlienPages {
+    var filtered = klienList.where((klien) {
+      final search = searchKlienQuery.value.toLowerCase();
+      final clientName = ('${klien.namaPria} & ${klien.namaWanita}').toLowerCase();
+      return clientName.contains(search) || klien.kontak.toLowerCase().contains(search);
+    });
+    int pages = (filtered.length / klienItemsPerPage).ceil();
+    return pages == 0 ? 1 : pages;
+  }
 
   @override
   void onInit() {

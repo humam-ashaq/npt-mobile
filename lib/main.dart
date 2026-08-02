@@ -14,7 +14,13 @@ import 'controllers/pengaturan_wo_controller.dart';
 import 'views/splash_page.dart';
 import 'views/main_dashboard_page.dart';
 import 'views/dashboard_page.dart';
-import 'views/master_data_page.dart';
+import 'views/daftar_acara_page.dart';
+import 'views/master/klien_page.dart';
+import 'views/master/vendor_page.dart';
+import 'views/master/item_page.dart';
+import 'views/master/paket_wo_page.dart';
+import 'views/master/paket_vendor_page.dart';
+import 'views/master/profil_wo_page.dart';
 import 'views/acara_form_page.dart';
 import 'views/acara_detail_page.dart';
 import 'views/buku_tamu_page.dart';
@@ -64,7 +70,13 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/', page: () => const SplashPage()),
         GetPage(name: '/main-dashboard', page: () => const MainDashboardPage()),
         GetPage(name: '/invoice-dashboard', page: () => const DashboardPage()),
-        GetPage(name: '/master-data', page: () => const MasterDataPage()),
+        GetPage(name: '/daftar-acara', page: () => const DaftarAcaraPage()),
+        GetPage(name: '/master-klien', page: () => const KlienPage()),
+        GetPage(name: '/master-vendor', page: () => const VendorPage()),
+        GetPage(name: '/master-item', page: () => const ItemPage()),
+        GetPage(name: '/master-paket-wo', page: () => const PaketWoPage()),
+        GetPage(name: '/master-paket-vendor', page: () => const PaketVendorPage()),
+        GetPage(name: '/master-profil-wo', page: () => const ProfilWoPage()),
         GetPage(name: '/acara-form', page: () => const AcaraFormPage()),
         GetPage(name: '/acara-detail', page: () => const AcaraDetailPage()),
         GetPage(name: '/buku-tamu', page: () => const BukuTamuPage()),

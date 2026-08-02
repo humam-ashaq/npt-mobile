@@ -15,6 +15,63 @@ class VendorController extends GetxController {
     return map;
   }
 
+  var searchVendorQuery = ''.obs;
+  var selectedVendorCategory = 'Semua'.obs;
+  var currentVendorPage = 1.obs;
+  final int vendorItemsPerPage = 10;
+
+  final List<String> staticVendorCategories = [
+    'MUA',
+    'FG/VG',
+    'Entertainment',
+    'Decoration',
+    'Catering',
+    'Tent',
+    'Effect',
+  ];
+
+  var formVendorKategori = 'MUA'.obs;
+
+  List<String> get vendorCategories {
+    return ['Semua', ...staticVendorCategories];
+  }
+
+  List<VendorModel> get paginatedVendorList {
+    var filtered = vendorList.where((vendor) {
+      final search = searchVendorQuery.value.toLowerCase();
+      final matchesSearch =
+          vendor.namaVendor.toLowerCase().contains(search) ||
+          vendor.kategori.toLowerCase().contains(search);
+      final matchesCategory =
+          selectedVendorCategory.value == 'Semua' ||
+          vendor.kategori == selectedVendorCategory.value;
+      return matchesSearch && matchesCategory;
+    }).toList();
+
+    filtered.sort(
+      (a, b) =>
+          a.namaVendor.toLowerCase().compareTo(b.namaVendor.toLowerCase()),
+    );
+
+    int startIndex = (currentVendorPage.value - 1) * vendorItemsPerPage;
+    return filtered.skip(startIndex).take(vendorItemsPerPage).toList();
+  }
+
+  int get totalVendorPages {
+    var filtered = vendorList.where((vendor) {
+      final search = searchVendorQuery.value.toLowerCase();
+      final matchesSearch =
+          vendor.namaVendor.toLowerCase().contains(search) ||
+          vendor.kategori.toLowerCase().contains(search);
+      final matchesCategory =
+          selectedVendorCategory.value == 'Semua' ||
+          vendor.kategori == selectedVendorCategory.value;
+      return matchesSearch && matchesCategory;
+    });
+    int pages = (filtered.length / vendorItemsPerPage).ceil();
+    return pages == 0 ? 1 : pages;
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -41,7 +98,10 @@ class VendorController extends GetxController {
       await DbHelper.instance.deleteVendor(id);
       await loadVendorList();
     } on DatabaseException {
-      Get.snackbar('Gagal Menghapus', 'Vendor ini tidak bisa dihapus karena masih memiliki Item.');
+      Get.snackbar(
+        'Gagal Menghapus',
+        'Vendor ini tidak bisa dihapus karena masih memiliki Item.',
+      );
     } catch (e) {
       Get.snackbar('Error', 'Terjadi kesalahan: $e');
     }

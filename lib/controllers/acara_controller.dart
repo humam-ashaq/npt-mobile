@@ -18,6 +18,82 @@ class AcaraController extends GetxController {
   var hargaJualDeal = 0.obs;
   var diskonBerkahNPT = 0.obs;
 
+  var searchQuery = ''.obs;
+  var filterStatus = 'Semua'.obs;
+  var currentPage = 1.obs;
+  final int itemsPerPage = 10;
+
+  void updateSearchQuery(String query) {
+    searchQuery.value = query;
+    currentPage.value = 1;
+  }
+
+  void updateFilterStatus(String status) {
+    filterStatus.value = status;
+    currentPage.value = 1;
+  }
+
+  void nextPage() {
+    if (currentPage.value < totalPages) {
+      currentPage.value++;
+    }
+  }
+
+  void prevPage() {
+    if (currentPage.value > 1) {
+      currentPage.value--;
+    }
+  }
+
+  List<Map<String, dynamic>> get filteredAcaraList {
+    var filtered = allAcaraSorted;
+    
+    if (searchQuery.value.isNotEmpty) {
+      final search = searchQuery.value.toLowerCase();
+      filtered = filtered.where((acara) {
+        final clientName = ('${acara['nama_pria']} & ${acara['nama_wanita']}').toLowerCase();
+        
+        String dateStr = (acara['tanggal_acara'] ?? '').toLowerCase();
+        DateTime? dt = DateTime.tryParse(acara['tanggal_acara'] ?? '');
+        if (dt != null) {
+          const months = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+          dateStr = "${dt.day} ${months[dt.month - 1]} ${dt.year}";
+        }
+
+        return clientName.contains(search) || dateStr.contains(search) || (acara['tanggal_acara'] ?? '').toLowerCase().contains(search);
+      }).toList();
+    }
+
+    if (filterStatus.value == 'Lunas') {
+      filtered = filtered.where((a) => (a['status_lunas'] as int) == 1).toList();
+    } else if (filterStatus.value == 'Belum Lunas') {
+      filtered = filtered.where((a) => (a['status_lunas'] as int) == 0).toList();
+    }
+    
+    return filtered;
+  }
+
+  int get totalPages {
+    final count = filteredAcaraList.length;
+    if (count == 0) return 1;
+    return (count / itemsPerPage).ceil();
+  }
+
+  List<Map<String, dynamic>> get paginatedAcaraList {
+    int startIndex = (currentPage.value - 1) * itemsPerPage;
+    return filteredAcaraList.skip(startIndex).take(itemsPerPage).toList();
+  }
+
+  List<Map<String, dynamic>> get allAcaraSorted {
+    var sorted = List<Map<String, dynamic>>.from(acaraListJoined);
+    sorted.sort((a, b) => (a['tanggal_acara'] ?? '').compareTo(b['tanggal_acara'] ?? ''));
+    return sorted;
+  }
+
+  List<Map<String, dynamic>> get top3UpcomingAcara {
+    return allAcaraSorted.take(3).toList();
+  }
+
   @override
   void onInit() {
     super.onInit();

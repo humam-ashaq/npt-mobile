@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import '../controllers/acara_controller.dart';
 import '../controllers/klien_controller.dart';
 import '../controllers/paket_controller.dart';
-import '../models/klien_model.dart';
 
 class AcaraFormPage extends StatefulWidget {
   const AcaraFormPage({Key? key}) : super(key: key);
@@ -17,10 +16,10 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
   final KlienController klienController = Get.find<KlienController>();
   final PaketController paketController = Get.find<PaketController>();
 
-  final RxBool isNewClient = false.obs;
+  final RxBool isNewClient = true.obs; // Changed to true by default
+  final RxString kategoriTempat = ''.obs;
 
   int? _selectedKlienId;
-  String? _selectedTempatAcara;
   int? _selectedMasterPaketId;
 
   final _tanggalCtrl = TextEditingController();
@@ -29,6 +28,7 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
   final _wanitaCtrl = TextEditingController();
   final _kontakCtrl = TextEditingController();
   final _alamatCtrl = TextEditingController();
+  final _detailTempatCtrl = TextEditingController();
 
   Future<void> _pickDate() async {
     final DateTime? picked = await showDatePicker(
@@ -46,11 +46,45 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
     }
   }
 
+  Future<void> _pickTime() async {
+    TimeOfDay? start = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 7, minute: 0),
+      helpText: 'PILIH JAM MULAI',
+    );
+    if (start != null) {
+      TimeOfDay? end = await showTimePicker(
+        context: context,
+        initialTime: const TimeOfDay(hour: 14, minute: 0),
+        helpText: 'PILIH JAM SELESAI',
+      );
+      if (end != null) {
+        String formatTime(TimeOfDay t) {
+          final h = t.hour.toString().padLeft(2, '0');
+          final m = t.minute.toString().padLeft(2, '0');
+          return '$h.$m';
+        }
+        setState(() {
+          _waktuAcaraCtrl.text = '${formatTime(start)} - ${formatTime(end)} WIB';
+        });
+      }
+    }
+  }
+
   void _onSave() async {
     String tgl = _tanggalCtrl.text.trim();
     if (tgl.isEmpty) {
       Get.snackbar('Error', 'Silakan isi Tanggal Acara');
       return;
+    }
+
+    String combinedTempat = '';
+    if (kategoriTempat.value.isNotEmpty) {
+      if (_detailTempatCtrl.text.trim().isNotEmpty) {
+        combinedTempat = '${kategoriTempat.value} - ${_detailTempatCtrl.text.trim()}';
+      } else {
+        combinedTempat = kategoriTempat.value;
+      }
     }
 
     if (isNewClient.value) {
@@ -65,23 +99,42 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
       }
 
       int newId = await klienController.addKlienAndReturnId(pria, wanita, kontak, alamat: alamat.isEmpty ? null : alamat);
-      int acaraId = await acaraController.createAcara(newId, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
+      int acaraId = await acaraController.createAcara(newId, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: combinedTempat.isEmpty ? null : combinedTempat, masterPaketId: _selectedMasterPaketId);
       Get.offNamed('/acara-detail', arguments: acaraId);
     } else {
       if (_selectedKlienId == null) {
         Get.snackbar('Error', 'Silakan pilih Klien Master');
         return;
       }
-      int acaraId = await acaraController.createAcara(_selectedKlienId!, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: _selectedTempatAcara, masterPaketId: _selectedMasterPaketId);
+      int acaraId = await acaraController.createAcara(_selectedKlienId!, tgl, waktuAcara: _waktuAcaraCtrl.text.trim().isEmpty ? null : _waktuAcaraCtrl.text.trim(), tempatAcara: combinedTempat.isEmpty ? null : combinedTempat, masterPaketId: _selectedMasterPaketId);
       Get.offNamed('/acara-detail', arguments: acaraId);
     }
+  }
+
+  InputDecoration _inputDeco(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF0F3D68))),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: const Text('Buat Acara Baru'),
+        title: const Text('Buat Acara Baru', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.grey[50],
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Color(0xFF0F3D68)),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(2),
+          child: Container(color: const Color(0xFF0F3D68), height: 2),
+        ),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -98,25 +151,35 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
                 onSelectionChanged: (Set<bool> newSelection) {
                   isNewClient.value = newSelection.first;
                 },
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  selectedForegroundColor: Colors.white,
+                  selectedBackgroundColor: const Color(0xFF0F3D68),
+                  side: const BorderSide(color: Color(0xFF0F3D68)),
+                ),
               )),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               Obx(() {
                 if (isNewClient.value) {
                   return Column(
                     children: [
-                      TextField(controller: _priaCtrl, decoration: const InputDecoration(labelText: 'Nama Pengantin Pria', border: OutlineInputBorder())),
+                      TextField(controller: _priaCtrl, decoration: _inputDeco('Nama Pengantin Pria')),
                       const SizedBox(height: 16),
-                      TextField(controller: _wanitaCtrl, decoration: const InputDecoration(labelText: 'Nama Pengantin Wanita', border: OutlineInputBorder())),
+                      TextField(controller: _wanitaCtrl, decoration: _inputDeco('Nama Pengantin Wanita')),
                       const SizedBox(height: 16),
-                      TextField(controller: _kontakCtrl, decoration: const InputDecoration(labelText: 'Kontak', border: OutlineInputBorder())),
+                      TextField(
+                        controller: _kontakCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: _inputDeco('No. Telp / WhatsApp'),
+                      ),
                       const SizedBox(height: 16),
-                      TextField(controller: _alamatCtrl, decoration: const InputDecoration(labelText: 'Alamat (Opsional)', border: OutlineInputBorder())),
+                      TextField(controller: _alamatCtrl, decoration: _inputDeco('Alamat (Opsional)')),
                     ],
                   );
                 } else {
                   if (klienController.klienList.isEmpty) return const Text('Belum ada data Klien. Silakan tambah di Master Data atau input Klien Baru.');
                   return DropdownButtonFormField<int>(
-                    decoration: const InputDecoration(labelText: 'Pilih Klien', border: OutlineInputBorder()),
+                    decoration: _inputDeco('Pilih Klien'),
                     value: _selectedKlienId,
                     items: klienController.klienList.map((klien) {
                       return DropdownMenuItem<int>(
@@ -132,14 +195,12 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
                   );
                 }
               }),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               TextField(
                 controller: _tanggalCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Tanggal Acara (Bisa diisi manual atau pilih kalender)',
-                  border: const OutlineInputBorder(),
+                decoration: _inputDeco('Tanggal Acara').copyWith(
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.calendar_today),
+                    icon: const Icon(Icons.calendar_today, color: Color(0xFF0F3D68)),
                     onPressed: _pickDate,
                   ),
                 ),
@@ -147,30 +208,50 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
               const SizedBox(height: 16),
               TextField(
                 controller: _waktuAcaraCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Waktu Acara (contoh: 07.00-14.00 WIB)',
-                  border: OutlineInputBorder(),
+                readOnly: true,
+                onTap: _pickTime,
+                decoration: _inputDeco('Waktu Acara (otomatis)').copyWith(
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.access_time, color: Color(0xFF0F3D68)),
+                    onPressed: _pickTime,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Tempat Acara', border: OutlineInputBorder()),
-                value: _selectedTempatAcara,
+              Obx(() => DropdownButtonFormField<String>(
+                decoration: _inputDeco('Kategori Tempat Acara'),
+                value: kategoriTempat.value.isEmpty ? null : kategoriTempat.value,
                 items: const [
-                  DropdownMenuItem(value: null, child: Text('-- Belum Pilih --')),
                   DropdownMenuItem(value: 'Gedung', child: Text('Gedung')),
                   DropdownMenuItem(value: 'Semi Outdoor', child: Text('Semi Outdoor')),
                   DropdownMenuItem(value: 'Rumah', child: Text('Rumah')),
                 ],
                 onChanged: (val) {
-                  setState(() {
-                    _selectedTempatAcara = val;
-                  });
+                  if (val != null) {
+                    kategoriTempat.value = val;
+                    if (val == 'Rumah' && isNewClient.value) {
+                      _detailTempatCtrl.text = _alamatCtrl.text;
+                    }
+                  }
                 },
-              ),
+              )),
               const SizedBox(height: 16),
+              Obx(() {
+                if (kategoriTempat.value.isNotEmpty) {
+                  return Column(
+                    children: [
+                      TextField(
+                        controller: _detailTempatCtrl,
+                        decoration: _inputDeco('Keterangan Tempat / Nama Gedung'),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                }
+                return const SizedBox.shrink();
+              }),
               DropdownButtonFormField<int?>(
-                decoration: const InputDecoration(labelText: 'Pilihan Paket (Template)', border: OutlineInputBorder()),
+                decoration: _inputDeco('Pilihan Paket (Template)'),
                 value: _selectedMasterPaketId,
                 items: [
                   const DropdownMenuItem<int?>(value: null, child: Text('-- Custom Budget / Belum Pilih --')),
@@ -190,10 +271,16 @@ class _AcaraFormPageState extends State<AcaraFormPage> {
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   onPressed: _onSave,
-                  child: const Text('Simpan & Lanjutkan'),
+                  icon: const Icon(Icons.arrow_forward, color: Colors.white),
+                  label: const Text('Simpan & Lanjutkan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F3D68),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 4,
+                  ),
                 ),
               )
             ],
