@@ -11,6 +11,8 @@ import 'controllers/acara_controller.dart';
 import 'controllers/tamu_controller.dart';
 import 'controllers/paket_controller.dart';
 import 'controllers/pengaturan_wo_controller.dart';
+import 'views/splash_page.dart';
+import 'views/main_dashboard_page.dart';
 import 'views/dashboard_page.dart';
 import 'views/master_data_page.dart';
 import 'views/acara_form_page.dart';
@@ -59,7 +61,9 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       initialRoute: '/',
       getPages: [
-        GetPage(name: '/', page: () => const DashboardPage()),
+        GetPage(name: '/', page: () => const SplashPage()),
+        GetPage(name: '/main-dashboard', page: () => const MainDashboardPage()),
+        GetPage(name: '/invoice-dashboard', page: () => const DashboardPage()),
         GetPage(name: '/master-data', page: () => const MasterDataPage()),
         GetPage(name: '/acara-form', page: () => const AcaraFormPage()),
         GetPage(name: '/acara-detail', page: () => const AcaraDetailPage()),

@@ -11,27 +11,44 @@ class DashboardPage extends StatelessWidget {
     final AcaraController controller = Get.find<AcaraController>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard WO ERP'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Dashboard NPT'), centerTitle: true),
       drawer: _buildDrawer(),
       body: Column(
         children: [
           Obx(() {
             int total = controller.acaraListJoined.length;
-            int lunas = controller.acaraListJoined.where((a) => (a['status_lunas'] as int) == 1).length;
+            int lunas = controller.acaraListJoined
+                .where((a) => (a['status_lunas'] as int) == 1)
+                .length;
             int belum = total - lunas;
 
             return Padding(
               padding: const EdgeInsets.all(16.0),
               child: Row(
                 children: [
-                  Expanded(child: _buildSummaryCard('Total Acara', total.toString(), Colors.blue)),
+                  Expanded(
+                    child: _buildSummaryCard(
+                      'Total Acara',
+                      total.toString(),
+                      Colors.blue,
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: _buildSummaryCard('Lunas', lunas.toString(), Colors.green)),
+                  Expanded(
+                    child: _buildSummaryCard(
+                      'Lunas',
+                      lunas.toString(),
+                      Colors.green,
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: _buildSummaryCard('Belum Lunas', belum.toString(), Colors.orange)),
+                  Expanded(
+                    child: _buildSummaryCard(
+                      'Belum Lunas',
+                      belum.toString(),
+                      Colors.orange,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -48,11 +65,16 @@ class DashboardPage extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final acara = controller.acaraListJoined[index];
                   final isLunas = (acara['status_lunas'] as int) == 1;
-                  final tanggal = DateFormatter.format(acara['tanggal_acara']?.toString());
+                  final tanggal = DateFormatter.format(
+                    acara['tanggal_acara']?.toString(),
+                  );
 
                   return Card(
                     elevation: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
+                    margin: const EdgeInsets.symmetric(
+                      vertical: 8.0,
+                      horizontal: 8.0,
+                    ),
                     child: InkWell(
                       onTap: () {
                         Get.toNamed('/acara-detail', arguments: acara['id']);
@@ -67,18 +89,28 @@ class DashboardPage extends StatelessWidget {
                               children: [
                                 Text(
                                   '${acara['nama_pria']} & ${acara['nama_wanita']}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: isLunas ? Colors.green.shade100 : Colors.orange.shade100,
+                                    color: isLunas
+                                        ? Colors.green.shade100
+                                        : Colors.orange.shade100,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     isLunas ? 'Lunas' : 'Belum Lunas',
                                     style: TextStyle(
-                                      color: isLunas ? Colors.green.shade800 : Colors.orange.shade800,
+                                      color: isLunas
+                                          ? Colors.green.shade800
+                                          : Colors.orange.shade800,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -117,9 +149,24 @@ class DashboardPage extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12), textAlign: TextAlign.center),
+          Text(
+            title,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 4),
-          Text(count, style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.bold)),
+          Text(
+            count,
+            style: TextStyle(
+              color: color,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -131,15 +178,18 @@ class DashboardPage extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           const DrawerHeader(
-            decoration: BoxDecoration(color: Colors.deepPurple),
-            child: Text('NPT ERP Menu', style: TextStyle(color: Colors.white, fontSize: 24)),
+            decoration: BoxDecoration(color: Color(0xFF0F3D68)),
+            child: Text(
+              'NPT ERP Menu',
+              style: TextStyle(color: Colors.white, fontSize: 24),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.dashboard),
-            title: const Text('Dashboard'),
+            title: const Text('Menu Utama'),
             onTap: () {
               Get.back();
-              if (Get.currentRoute != '/') Get.offNamed('/');
+              Get.offAllNamed('/main-dashboard');
             },
           ),
           ListTile(
