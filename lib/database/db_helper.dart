@@ -655,4 +655,74 @@ class DbHelper {
     Database db = await instance.database;
     return await db.update('pengaturan_wo', data, where: 'id = ?', whereArgs: [1]);
   }
+
+  // --- SEEDER ---
+  Future<void> seedDummyData() async {
+    Database db = await instance.database;
+
+    await db.transaction((txn) async {
+      // 1. Vendors
+      int vCatering = await txn.insert('master_vendor', {'nama_vendor': 'Berkah Catering Tegal', 'kategori': 'Catering'});
+      int vMua = await txn.insert('master_vendor', {'nama_vendor': 'Sanggar Rias Ayu', 'kategori': 'MUA'});
+      int vDekor = await txn.insert('master_vendor', {'nama_vendor': 'Indah Decoration', 'kategori': 'Dekorasi'});
+      int vDokter = await txn.insert('master_vendor', {'nama_vendor': 'Lens Studio', 'kategori': 'Dokumentasi'});
+      int vEntertain = await txn.insert('master_vendor', {'nama_vendor': 'Harmony Entertainment', 'kategori': 'Entertainment'});
+
+      // 2. Items
+      int iCatering1 = await txn.insert('master_item', {'vendor_id': vCatering, 'nama_item': 'Paket Buffet 500 Pax', 'harga_dasar': 22000000, 'harga_collab': 22000000, 'harga_publish': 27500000});
+      int iCatering2 = await txn.insert('master_item', {'vendor_id': vCatering, 'nama_item': 'Paket Pondohan 300 Pax', 'harga_dasar': 15000000, 'harga_collab': 15000000, 'harga_publish': 18000000});
+      int iMua1 = await txn.insert('master_item', {'vendor_id': vMua, 'nama_item': 'Rias Pengantin Adat Jawa', 'harga_dasar': 5000000, 'harga_collab': 5000000, 'harga_publish': 7500000});
+      int iMua2 = await txn.insert('master_item', {'vendor_id': vMua, 'nama_item': 'Rias Pengantin Modern', 'harga_dasar': 4000000, 'harga_collab': 4000000, 'harga_publish': 6000000});
+      int iDekor1 = await txn.insert('master_item', {'vendor_id': vDekor, 'nama_item': 'Dekorasi Pelaminan Gold', 'harga_dasar': 12000000, 'harga_collab': 12000000, 'harga_publish': 16000000});
+      int iDekor2 = await txn.insert('master_item', {'vendor_id': vDekor, 'nama_item': 'Dekorasi Tenda & Kursi', 'harga_dasar': 8000000, 'harga_collab': 8000000, 'harga_publish': 10000000});
+      int iDokter1 = await txn.insert('master_item', {'vendor_id': vDokter, 'nama_item': 'Foto + Video Full Day', 'harga_dasar': 7000000, 'harga_collab': 7000000, 'harga_publish': 9500000});
+      int iEntertain1 = await txn.insert('master_item', {'vendor_id': vEntertain, 'nama_item': 'Sound System + MC', 'harga_dasar': 5000000, 'harga_collab': 5000000, 'harga_publish': 7000000});
+
+      // 3. Klien
+      int k1 = await txn.insert('master_klien', {'nama_pria': 'Ade Firmansyah', 'nama_wanita': 'Maulidya Zahra', 'kontak': '081234567890', 'alamat': 'Jl. Kapten Sudibyo No. 12, Tegal'});
+      int k2 = await txn.insert('master_klien', {'nama_pria': 'Rizky Pratama', 'nama_wanita': 'Siti Nurhaliza', 'kontak': '085298765432', 'alamat': 'Jl. Gajah Mada No. 45, Slawi'});
+      int k3 = await txn.insert('master_klien', {'nama_pria': 'Budi Santoso', 'nama_wanita': 'Sita Ramadhani', 'kontak': '087712345678', 'alamat': 'Jl. Ahmad Yani No. 78, Brebes'});
+
+      // 4. Acara
+      int a1 = await txn.insert('acara', {'klien_id': k1, 'tanggal_acara': '2026-09-20', 'waktu_acara': '07.00-14.00 WIB', 'tempat_acara': 'Gedung Serbaguna Tegal', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 10, 'tipe_margin': 'persentase'});
+      int a2 = await txn.insert('acara', {'klien_id': k2, 'tanggal_acara': '2026-10-15', 'waktu_acara': '10.00-17.00 WIB', 'tempat_acara': 'Pendopo Kabupaten Slawi', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 5000000, 'tipe_margin': 'nominal'});
+      int a3 = await txn.insert('acara', {'klien_id': k3, 'tanggal_acara': '2026-11-08', 'waktu_acara': '15.00-21.00 WIB', 'tempat_acara': 'Hotel Grand Dian Brebes', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 15, 'tipe_margin': 'persentase'});
+
+      // 5. Acara Detail Items
+      // Acara 1
+      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iCatering1, 'harga_deal': 27500000, 'harga_collab': 22000000, 'harga_publish': 27500000});
+      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iMua1, 'harga_deal': 7500000, 'harga_collab': 5000000, 'harga_publish': 7500000});
+      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iDekor1, 'harga_deal': 16000000, 'harga_collab': 12000000, 'harga_publish': 16000000});
+      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iDokter1, 'harga_deal': 9500000, 'harga_collab': 7000000, 'harga_publish': 9500000});
+
+      // Acara 2
+      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iCatering2, 'harga_deal': 18000000, 'harga_collab': 15000000, 'harga_publish': 18000000});
+      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iMua2, 'harga_deal': 6000000, 'harga_collab': 4000000, 'harga_publish': 6000000});
+      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iDekor2, 'harga_deal': 10000000, 'harga_collab': 8000000, 'harga_publish': 10000000});
+
+      // Acara 3
+      await txn.insert('acara_detail_item', {'acara_id': a3, 'item_id': iCatering1, 'harga_deal': 27500000, 'harga_collab': 22000000, 'harga_publish': 27500000});
+      await txn.insert('acara_detail_item', {'acara_id': a3, 'item_id': iEntertain1, 'harga_deal': 7000000, 'harga_collab': 5000000, 'harga_publish': 7000000});
+
+      // 6. Termin
+      // Acara 1
+      await txn.insert('riwayat_termin', {'acara_id': a1, 'nominal': 10000000, 'tanggal_bayar': '2026-08-01T10:00:00.000', 'keterangan': 'DP Awal'});
+      // Acara 2
+      await txn.insert('riwayat_termin', {'acara_id': a2, 'nominal': 15000000, 'tanggal_bayar': '2026-08-10T11:00:00.000', 'keterangan': 'DP Awal'});
+      await txn.insert('riwayat_termin', {'acara_id': a2, 'nominal': 5000000, 'tanggal_bayar': '2026-09-05T12:00:00.000', 'keterangan': 'Termin 2'});
+
+      // 7. Pengaturan WO
+      final List<Map<String, dynamic>> maps = await txn.query('pengaturan_wo', where: 'id = ?', whereArgs: [1]);
+      if (maps.isNotEmpty) {
+        if (maps.first['bank_name'] == null || (maps.first['bank_name'] as String).isEmpty) {
+          await txn.update('pengaturan_wo', {
+            'bank_name': 'Bank BRI',
+            'bank_account_number': '179201013908500',
+            'bank_account_name': 'AQILATUN ZULFA',
+            'syarat_ketentuan': '1. DP minimal 30% dari total biaya.\n2. Pelunasan paling lambat H-7 sebelum hari H.\n3. Pembatalan sepihak akan dikenakan potongan 50% dari DP.'
+          }, where: 'id = ?', whereArgs: [1]);
+        }
+      }
+    });
+  }
 }

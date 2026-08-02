@@ -14,9 +14,46 @@ import '../controllers/pengaturan_wo_controller.dart';
 import '../models/pengaturan_wo_model.dart';
 import 'package:flutter/services.dart';
 import '../utils/thousand_formatter.dart';
+import '../database/db_helper.dart';
+import '../controllers/acara_controller.dart';
 
 class MasterDataPage extends StatelessWidget {
   const MasterDataPage({Key? key}) : super(key: key);
+
+  Future<void> _seedDummyData(BuildContext context) async {
+    final confirm = await Get.defaultDialog<bool>(
+      title: 'Konfirmasi',
+      middleText: 'Ini akan menambahkan data dummy ke database. Lanjutkan?',
+      textConfirm: 'Ya',
+      textCancel: 'Batal',
+      confirmTextColor: Colors.white,
+      onConfirm: () => Get.back(result: true),
+      onCancel: () => Get.back(result: false),
+    );
+
+    if (confirm != true) return;
+
+    Get.dialog(
+      const Center(child: CircularProgressIndicator()),
+      barrierDismissible: false,
+    );
+
+    try {
+      await DbHelper.instance.seedDummyData();
+      
+      Get.find<KlienController>().loadKlienList();
+      Get.find<VendorController>().loadVendorList();
+      Get.find<ItemController>().loadItemList();
+      Get.find<AcaraController>().loadAcaraList();
+      Get.find<PengaturanWoController>().loadSettings();
+      
+      Get.back(); // Close loading
+      Get.snackbar('Berhasil', '✅ Data dummy berhasil ditambahkan!', snackPosition: SnackPosition.BOTTOM);
+    } catch (e) {
+      Get.back(); // Close loading
+      Get.snackbar('Gagal', 'Terjadi kesalahan: $e', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +62,13 @@ class MasterDataPage extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Master Data'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.bug_report),
+              tooltip: 'Generate Dummy Data',
+              onPressed: () => _seedDummyData(context),
+            ),
+          ],
           bottom: const TabBar(
             isScrollable: true,
             tabs: [

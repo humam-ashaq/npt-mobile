@@ -35,6 +35,24 @@ class PdfGenerator {
     }
   }
 
+  static String _formatTanggalPemasukan(DateTime dt) {
+    final bulan = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${dt.day} ${bulan[dt.month - 1]} ${dt.year}';
+  }
+
   static String _formatTanggalWithHari(String rawDate) {
     DateTime? dt = DateTime.tryParse(rawDate);
     if (dt == null) {
@@ -67,6 +85,92 @@ class PdfGenerator {
       return '${_getHariIndonesia(dt.weekday)}, ${DateFormatter.format(rawDate)}';
     }
     return DateFormatter.format(rawDate);
+  }
+
+  static const PdfColor _navyBlue = PdfColor.fromInt(0xFF0F3D68);
+  static const PdfColor _gold = PdfColor.fromInt(0xFFEAC775);
+
+  static const double _topGoldDepth = 35.0;
+  static const double _topNavyDepth = 25.0;
+  static const double _bottomGoldDepth = 55.0;
+  static const double _bottomNavyDepth = 40.0;
+
+  static pw.Widget _buildWaveBackground(pw.Context context) {
+    final pageFormat = context.page.pageFormat;
+    final pageWidth = pageFormat.width;
+    final pageHeight = pageFormat.height;
+
+    return pw.FullPage(
+      ignoreMargins: true,
+      child: pw.CustomPaint(
+        size: PdfPoint(pageWidth, pageHeight),
+        painter: (PdfGraphics canvas, PdfPoint size) {
+          // 1. Top Gold Wave (Background)
+          canvas.setFillColor(_gold);
+          canvas.moveTo(0, pageHeight);
+          canvas.lineTo(0, pageHeight - _topGoldDepth);
+          canvas.curveTo(
+            pageWidth * 0.35,
+            pageHeight - _topGoldDepth - 20,
+            pageWidth * 0.65,
+            pageHeight - _topGoldDepth + 15,
+            pageWidth,
+            pageHeight - _topGoldDepth - 5,
+          );
+          canvas.lineTo(pageWidth, pageHeight);
+          canvas.closePath();
+          canvas.fillPath();
+
+          // 2. Top Navy Wave (Foreground)
+          canvas.setFillColor(_navyBlue);
+          canvas.moveTo(0, pageHeight);
+          canvas.lineTo(0, pageHeight - _topNavyDepth);
+          canvas.curveTo(
+            pageWidth * 0.3,
+            pageHeight - _topNavyDepth - 20,
+            pageWidth * 0.7,
+            pageHeight - _topNavyDepth + 15,
+            pageWidth,
+            pageHeight - _topNavyDepth - 5,
+          );
+          canvas.lineTo(pageWidth, pageHeight);
+          canvas.closePath();
+          canvas.fillPath();
+
+          // 3. Bottom Gold Wave (Background)
+          canvas.setFillColor(_gold);
+          canvas.moveTo(0, 0);
+          canvas.lineTo(0, _bottomGoldDepth);
+          canvas.curveTo(
+            pageWidth * 0.35,
+            _bottomGoldDepth + 20,
+            pageWidth * 0.65,
+            _bottomGoldDepth - 15,
+            pageWidth,
+            _bottomGoldDepth + 5,
+          );
+          canvas.lineTo(pageWidth, 0);
+          canvas.closePath();
+          canvas.fillPath();
+
+          // 4. Bottom Navy Wave (Foreground)
+          canvas.setFillColor(_navyBlue);
+          canvas.moveTo(0, 0);
+          canvas.lineTo(0, _bottomNavyDepth);
+          canvas.curveTo(
+            pageWidth * 0.3,
+            _bottomNavyDepth + 20,
+            pageWidth * 0.7,
+            _bottomNavyDepth - 15,
+            pageWidth,
+            _bottomNavyDepth + 5,
+          );
+          canvas.lineTo(pageWidth, 0);
+          canvas.closePath();
+          canvas.fillPath();
+        },
+      ),
+    );
   }
 
   static Future<Uint8List> generateInvoiceV2(
@@ -315,7 +419,7 @@ class PdfGenerator {
 
     pw.Widget buildPage2Header() {
       return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
           logoImage != null
               ? pw.Image(logoImage, height: 60)
@@ -349,11 +453,21 @@ class PdfGenerator {
       }
     }
 
+    final pageTheme = pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.only(
+        top: 56,
+        bottom: 32,
+        left: 32,
+        right: 32,
+      ),
+      buildBackground: _buildWaveBackground,
+    );
+
     // --- RENDER PAGE 1 (Ringkasan Pembayaran) ---
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        pageTheme: pageTheme,
         header: dynamicHeader,
         build: (pw.Context context) {
           return [
@@ -369,9 +483,7 @@ class PdfGenerator {
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
               ),
-              headerDecoration: const pw.BoxDecoration(
-                color: PdfColors.blueGrey800,
-              ),
+              headerDecoration: const pw.BoxDecoration(color: _navyBlue),
               cellHeight: 30,
               cellAlignments: isInternal
                   ? {
@@ -385,10 +497,89 @@ class PdfGenerator {
 
             // Summary Section
             pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.end,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Container(
-                  width: isInternal ? 320 : 280,
+                pw.Expanded(
+                  flex: 1,
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(10),
+                    decoration: const pw.BoxDecoration(
+                      color: _navyBlue,
+                      borderRadius: pw.BorderRadius.all(pw.Radius.circular(4)),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'DETAIL PEMASUKAN',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
+                        pw.SizedBox(height: 8),
+                        pw.Container(
+                          width: double.infinity,
+                          padding: const pw.EdgeInsets.all(8),
+                          decoration: const pw.BoxDecoration(
+                            color: PdfColors.white,
+                            borderRadius: pw.BorderRadius.all(
+                              pw.Radius.circular(4),
+                            ),
+                          ),
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: termins.isEmpty
+                                ? [
+                                    pw.Text(
+                                      'Belum ada pembayaran',
+                                      style: const pw.TextStyle(
+                                        fontSize: 9,
+                                        color: PdfColors.grey,
+                                      ),
+                                    ),
+                                  ]
+                                : termins.asMap().entries.map((entry) {
+                                    int index = entry.key;
+                                    TerminModel termin = entry.value;
+                                    return pw.Padding(
+                                      padding: const pw.EdgeInsets.only(
+                                        bottom: 2,
+                                      ),
+                                      child: pw.Text(
+                                        '${index + 1}. Tanggal ${_formatTanggalPemasukan(termin.tanggalBayar)} : Rp ${ThousandSeparatorFormatter.format(termin.nominal)} (${termin.keterangan})',
+                                        style: const pw.TextStyle(fontSize: 9),
+                                      ),
+                                    );
+                                  }).toList(),
+                          ),
+                        ),
+                        pw.SizedBox(height: 8),
+                        pw.Text(
+                          'TOTAL PEMASUKAN : Rp ${ThousandSeparatorFormatter.format(totalDibayar)}',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 10,
+                          ),
+                        ),
+                        pw.SizedBox(height: 4),
+                        pw.Text(
+                          'KEKURANGAN : Rp ${ThousandSeparatorFormatter.format(sisaTagihan > 0 ? sisaTagihan : 0)}',
+                          style: pw.TextStyle(
+                            color: PdfColors.white,
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                pw.SizedBox(width: 16),
+                pw.Expanded(
+                  flex: 1,
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
@@ -396,7 +587,7 @@ class PdfGenerator {
                         pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
-                            pw.Text('Total Item (Harga Market):'),
+                            pw.Text('Total Harga Item:'),
                             pw.Text(
                               'Rp ${ThousandSeparatorFormatter.format(totalPublish)}',
                             ),
@@ -435,7 +626,7 @@ class PdfGenerator {
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text(
-                              'Grand Total (Harga Deal):',
+                              'Grand Total Harga:',
                               style: pw.TextStyle(
                                 fontWeight: pw.FontWeight.bold,
                               ),
@@ -579,8 +770,7 @@ class PdfGenerator {
     // --- RENDER PAGE 2 (Detail Printilan) ---
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        pageTheme: pageTheme,
         header: dynamicHeader,
         build: (pw.Context context) {
           List<pw.Widget> page2Widgets = [];
@@ -720,21 +910,63 @@ class PdfGenerator {
             }
           }
 
-          page2Widgets.add(pw.SizedBox(height: 32));
-          page2Widgets.add(
+          return page2Widgets;
+        },
+      ),
+    );
+
+    // --- RENDER PAGE 3 (Syarat & Ketentuan) ---
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pageTheme,
+        header: (pw.Context context) {
+          return pw.Center(
+            child: logoImage != null
+                ? pw.Image(logoImage, height: 60)
+                : pw.Container(
+                    width: 60,
+                    height: 60,
+                    color: PdfColors.grey300,
+                    child: pw.Center(
+                      child: pw.Text(
+                        'LOGO',
+                        style: pw.TextStyle(
+                          color: PdfColors.grey700,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+          );
+        },
+        build: (pw.Context context) {
+          return [
+            pw.SizedBox(height: 32),
             pw.Center(
               child: pw.Text(
                 'Terima kasih telah mempercayakan momen spesial Anda kepada kami.',
-                style: const pw.TextStyle(
-                  fontSize: 12,
-                  color: PdfColors.grey700,
+                style: pw.TextStyle(
+                  fontSize: 13,
+                  color: PdfColors.grey900,
+                  fontWeight: pw.FontWeight.bold,
                 ),
                 textAlign: pw.TextAlign.center,
               ),
             ),
-          );
-
-          return page2Widgets;
+            pw.SizedBox(height: 32),
+            pw.Text(
+              'SYARAT & KETENTUAN',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
+            ),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              (woSettings?.syaratKetentuan != null &&
+                      woSettings!.syaratKetentuan.isNotEmpty)
+                  ? woSettings.syaratKetentuan
+                  : 'Belum ada syarat & ketentuan.',
+              style: const pw.TextStyle(fontSize: 10, lineSpacing: 4),
+            ),
+          ];
         },
       ),
     );
