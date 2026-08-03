@@ -438,7 +438,7 @@ class PdfGenerator {
           pw.Center(
             child: pw.Text(
               'RINCIAN',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 18),
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
             ),
           ),
         ],
@@ -553,24 +553,6 @@ class PdfGenerator {
                                       ),
                                     );
                                   }).toList(),
-                          ),
-                        ),
-                        pw.SizedBox(height: 8),
-                        pw.Text(
-                          'TOTAL PEMASUKAN : Rp ${ThousandSeparatorFormatter.format(totalDibayar)}',
-                          style: pw.TextStyle(
-                            color: PdfColors.white,
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
-                          ),
-                        ),
-                        pw.SizedBox(height: 4),
-                        pw.Text(
-                          'KEKURANGAN : Rp ${ThousandSeparatorFormatter.format(sisaTagihan > 0 ? sisaTagihan : 0)}',
-                          style: pw.TextStyle(
-                            color: PdfColors.white,
-                            fontWeight: pw.FontWeight.bold,
-                            fontSize: 10,
                           ),
                         ),
                       ],
@@ -827,7 +809,10 @@ class PdfGenerator {
               currentVendorWidgets.add(
                 pw.Text(
                   '${vendor.kategori} by ${vendor.namaVendor}',
-                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 8,
+                  ),
                 ),
               );
               currentVendorWidgets.add(pw.SizedBox(height: 4));
@@ -846,7 +831,10 @@ class PdfGenerator {
                   );
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 12),
-                    child: pw.Text('• [Paket] ${pv.namaPaketVendor}'),
+                    child: pw.Text(
+                      '• [Paket] ${pv.namaPaketVendor}',
+                      style: const pw.TextStyle(fontSize: 8),
+                    ),
                   );
                 } else if (d.paketVendorRefId != null) {
                   final item = masterItems.firstWhere(
@@ -861,7 +849,10 @@ class PdfGenerator {
                   );
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 24),
-                    child: pw.Text('• ${item.namaItem}'),
+                    child: pw.Text(
+                      '• ${item.namaItem}',
+                      style: const pw.TextStyle(fontSize: 8),
+                    ),
                   );
                 } else {
                   final item = masterItems.firstWhere(
@@ -876,7 +867,10 @@ class PdfGenerator {
                   );
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 12),
-                    child: pw.Text('• ${item.namaItem}'),
+                    child: pw.Text(
+                      '• ${item.namaItem}',
+                      style: const pw.TextStyle(fontSize: 8),
+                    ),
                   );
                 }
                 currentVendorWidgets.add(itemTextWidget);
@@ -944,7 +938,10 @@ class PdfGenerator {
             pw.SizedBox(height: 32),
             pw.Center(
               child: pw.Text(
-                'Terima kasih telah mempercayakan momen spesial Anda kepada kami.',
+                (woSettings?.kalimatTerimakasih != null &&
+                        woSettings!.kalimatTerimakasih.isNotEmpty)
+                    ? woSettings.kalimatTerimakasih
+                    : 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
                 style: pw.TextStyle(
                   fontSize: 13,
                   color: PdfColors.grey900,

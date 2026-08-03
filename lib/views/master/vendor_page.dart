@@ -13,18 +13,39 @@ class VendorPage extends StatelessWidget {
       filled: true,
       fillColor: Colors.grey.shade50,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF0F3D68))),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFF0F3D68)),
+      ),
     );
   }
 
-  void _confirmDelete(BuildContext context, String title, String content, VoidCallback onConfirm) {
+  void _confirmDelete(
+    BuildContext context,
+    String title,
+    String content,
+    VoidCallback onConfirm,
+  ) {
     Get.defaultDialog(
+      backgroundColor: Colors.white,
+      radius: 12,
       title: title,
+      titleStyle: const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: Colors.black87,
+      ),
       middleText: content,
+      middleTextStyle: TextStyle(fontSize: 14, color: Colors.grey.shade700),
       textConfirm: 'Hapus',
       textCancel: 'Batal',
+      cancelTextColor: Colors.grey.shade700,
       confirmTextColor: Colors.white,
+      buttonColor: Colors.red.shade600,
       onConfirm: () {
         onConfirm();
         Get.back();
@@ -32,7 +53,11 @@ class VendorPage extends StatelessWidget {
     );
   }
 
-  void _showVendorForm(BuildContext context, VendorController controller, {VendorModel? vendor}) {
+  void _showVendorForm(
+    BuildContext context,
+    VendorController controller, {
+    VendorModel? vendor,
+  }) {
     final isEdit = vendor != null;
     final namaCtrl = TextEditingController(text: vendor?.namaVendor ?? '');
 
@@ -40,10 +65,12 @@ class VendorPage extends StatelessWidget {
       if (controller.staticVendorCategories.contains(vendor.kategori)) {
         controller.formVendorKategori.value = vendor.kategori;
       } else {
-        controller.formVendorKategori.value = controller.staticVendorCategories.first;
+        controller.formVendorKategori.value =
+            controller.staticVendorCategories.first;
       }
     } else {
-      controller.formVendorKategori.value = controller.staticVendorCategories.first;
+      controller.formVendorKategori.value =
+          controller.staticVendorCategories.first;
     }
 
     showModalBottomSheet(
@@ -76,27 +103,56 @@ class VendorPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                Text(isEdit ? 'Edit Vendor' : 'Tambah Vendor', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  isEdit ? 'Edit Vendor' : 'Tambah Vendor',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 24),
-                TextFormField(controller: namaCtrl, decoration: _inputDecoration('Nama Vendor')),
+                TextFormField(
+                  controller: namaCtrl,
+                  decoration: _inputDecoration('Nama Vendor'),
+                ),
                 const SizedBox(height: 12),
-                Obx(() => DropdownButtonFormField<String>(
-                  value: controller.staticVendorCategories.contains(controller.formVendorKategori.value) 
-                      ? controller.formVendorKategori.value 
-                      : controller.staticVendorCategories.first,
-                  decoration: _inputDecoration('Kategori Vendor'),
-                  items: controller.staticVendorCategories.map((String category) {
-                    return DropdownMenuItem<String>(
-                      value: category,
-                      child: Text(category),
-                    );
-                  }).toList(),
-                  onChanged: (newValue) {
-                    if (newValue != null) {
-                      controller.formVendorKategori.value = newValue;
-                    }
-                  },
-                )),
+                Obx(
+                  () => DropdownButtonFormField<String>(
+                    value:
+                        controller.staticVendorCategories.contains(
+                          controller.formVendorKategori.value,
+                        )
+                        ? controller.formVendorKategori.value
+                        : controller.staticVendorCategories.first,
+                    decoration: _inputDecoration('Kategori Vendor'),
+                    dropdownColor: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 4,
+                    icon: const Icon(
+                      Icons.arrow_drop_down,
+                      color: Color(0xFF0F3D68),
+                    ),
+                    items: controller.staticVendorCategories.map((
+                      String category,
+                    ) {
+                      return DropdownMenuItem<String>(
+                        value: category,
+                        child: Text(
+                          category,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (newValue) {
+                      if (newValue != null) {
+                        controller.formVendorKategori.value = newValue;
+                      }
+                    },
+                  ),
+                ),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -105,7 +161,9 @@ class VendorPage extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0F3D68),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: () {
                       final model = VendorModel(
@@ -120,7 +178,13 @@ class VendorPage extends StatelessWidget {
                       }
                       Get.back();
                     },
-                    child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: const Text(
+                      'Simpan',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -139,7 +203,10 @@ class VendorPage extends StatelessWidget {
       backgroundColor: Colors.grey[50],
       drawer: const AppDrawer(currentRoute: '/master-vendor'),
       appBar: AppBar(
-        title: const Text('Data Vendor', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Data Vendor',
+          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.grey[50],
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF0F3D68)),
@@ -162,7 +229,10 @@ class VendorPage extends StatelessWidget {
                 fillColor: Colors.white,
                 hintText: 'Cari nama vendor atau kategori...',
                 prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 16,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(color: Colors.grey.shade300),
@@ -174,52 +244,61 @@ class VendorPage extends StatelessWidget {
               ),
             ),
           ),
-          Obx(() {
-            final categories = controller.vendorCategories;
-            return SizedBox(
-              height: 40,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: categories.length,
-                itemBuilder: (context, index) {
-                  final cat = categories[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Obx(() {
-                      final isSelected = controller.selectedVendorCategory.value == cat;
-                      return ChoiceChip(
-                        label: Text(cat),
-                        selected: isSelected,
-                        selectedColor: const Color(0xFF0F3D68),
-                        backgroundColor: Colors.grey.shade100,
-                        labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black87,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        onSelected: (bool selected) {
-                          controller.selectedVendorCategory.value = cat;
-                          controller.currentVendorPage.value = 1;
-                        },
-                      );
-                    }),
-                  );
-                },
-              ),
-            );
-          }),
+          Builder(
+            builder: (context) {
+              final categories = controller.vendorCategories;
+              return SizedBox(
+                height: 40,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: categories.length,
+                  itemBuilder: (context, index) {
+                    final cat = categories[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Obx(() {
+                        final isSelected =
+                            controller.selectedVendorCategory.value == cat;
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: isSelected,
+                          selectedColor: const Color(0xFF0F3D68),
+                          backgroundColor: Colors.grey.shade100,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.white : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                          onSelected: (bool selected) {
+                            controller.selectedVendorCategory.value = cat;
+                            controller.currentVendorPage.value = 1;
+                          },
+                        );
+                      }),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 8),
           Expanded(
             child: Obx(() {
-              if (controller.paginatedVendorList.isEmpty) {
+              final items = controller.paginatedVendorList;
+              if (items.isEmpty) {
                 return const Center(child: Text('Tidak ada data vendor.'));
               }
               return ListView.builder(
-                itemCount: controller.paginatedVendorList.length,
+                itemCount: items.length,
                 itemBuilder: (context, index) {
-                  final vendor = controller.paginatedVendorList[index];
+                  final vendor = items[index];
                   return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -240,18 +319,27 @@ class VendorPage extends StatelessWidget {
                             children: [
                               Text(
                                 vendor.namaVendor,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
                               ),
                               const SizedBox(height: 6),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.grey.shade200,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   vendor.kategori,
-                                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.black87,
+                                  ),
                                 ),
                               ),
                             ],
@@ -262,7 +350,11 @@ class VendorPage extends StatelessWidget {
                           children: [
                             IconButton(
                               icon: const Icon(Icons.edit, color: Colors.blue),
-                              onPressed: () => _showVendorForm(context, controller, vendor: vendor),
+                              onPressed: () => _showVendorForm(
+                                context,
+                                controller,
+                                vendor: vendor,
+                              ),
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete, color: Colors.red),
@@ -295,10 +387,14 @@ class VendorPage extends StatelessWidget {
                         ? () => controller.currentVendorPage.value--
                         : null,
                   ),
-                  Text('Halaman ${controller.currentVendorPage.value} dari ${controller.totalVendorPages}'),
+                  Text(
+                    'Halaman ${controller.currentVendorPage.value} dari ${controller.totalVendorPages}',
+                  ),
                   IconButton(
                     icon: const Icon(Icons.chevron_right),
-                    onPressed: controller.currentVendorPage.value < controller.totalVendorPages
+                    onPressed:
+                        controller.currentVendorPage.value <
+                            controller.totalVendorPages
                         ? () => controller.currentVendorPage.value++
                         : null,
                   ),

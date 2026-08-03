@@ -5,7 +5,72 @@ import '../database/db_helper.dart';
 import 'vendor_controller.dart';
 
 class ItemController extends GetxController {
+  static ItemController get to => Get.find<ItemController>();
   var itemList = <ItemModel>[].obs;
+
+  var searchItemQuery = ''.obs;
+  var selectedItemCategory = 'Semua'.obs;
+  var selectedItemVendor = 'Semua Vendor'.obs;
+  var currentItemPage = 1.obs;
+  final int itemItemsPerPage = 10;
+
+  List<String> get availableVendorsForFilter {
+    final vendorCtrl = Get.find<VendorController>();
+    if (selectedItemCategory.value == 'Semua') {
+      final vendors = vendorCtrl.vendorList.map((v) => v.namaVendor).toSet().toList();
+      vendors.sort();
+      return ['Semua Vendor', ...vendors];
+    } else {
+      final vendors = vendorCtrl.vendorList
+          .where((v) => v.kategori == selectedItemCategory.value)
+          .map((v) => v.namaVendor)
+          .toSet()
+          .toList();
+      vendors.sort();
+      return ['Semua Vendor', ...vendors];
+    }
+  }
+
+  List<ItemModel> get paginatedItemList {
+    final vendorCtrl = Get.find<VendorController>();
+    var filtered = itemList.where((item) {
+      final search = searchItemQuery.value.toLowerCase();
+      final matchSearch = item.namaItem.toLowerCase().contains(search);
+
+      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == item.vendorId);
+      final itemCategory = vendor?.kategori ?? 'Lainnya';
+      final itemVendorName = vendor?.namaVendor ?? 'Unknown';
+
+      final matchCat = selectedItemCategory.value == 'Semua' || itemCategory == selectedItemCategory.value;
+      final matchVendor = selectedItemVendor.value == 'Semua Vendor' || itemVendorName == selectedItemVendor.value;
+
+      return matchSearch && matchCat && matchVendor;
+    }).toList();
+
+    filtered.sort((a, b) => a.namaItem.toLowerCase().compareTo(b.namaItem.toLowerCase()));
+
+    int startIndex = (currentItemPage.value - 1) * itemItemsPerPage;
+    return filtered.skip(startIndex).take(itemItemsPerPage).toList();
+  }
+
+  int get totalItemPages {
+    final vendorCtrl = Get.find<VendorController>();
+    var filtered = itemList.where((item) {
+      final search = searchItemQuery.value.toLowerCase();
+      final matchSearch = item.namaItem.toLowerCase().contains(search);
+
+      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == item.vendorId);
+      final itemCategory = vendor?.kategori ?? 'Lainnya';
+      final itemVendorName = vendor?.namaVendor ?? 'Unknown';
+
+      final matchCat = selectedItemCategory.value == 'Semua' || itemCategory == selectedItemCategory.value;
+      final matchVendor = selectedItemVendor.value == 'Semua Vendor' || itemVendorName == selectedItemVendor.value;
+
+      return matchSearch && matchCat && matchVendor;
+    });
+    int pages = (filtered.length / itemItemsPerPage).ceil();
+    return pages == 0 ? 1 : pages;
+  }
 
   Map<String, List<ItemModel>> get groupedItems {
     final vendorCtrl = Get.find<VendorController>();

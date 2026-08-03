@@ -136,6 +136,7 @@ class _ProfilWOTabState extends State<_ProfilWOTab> {
         bankAccountNumber: _bankAccountNumCtrl.text.trim(),
         bankAccountName: _bankAccountNameCtrl.text.trim(),
         syaratKetentuan: _syaratKetentuanCtrl.text.trim(),
+        kalimatTerimakasih: _controller.settings.value?.kalimatTerimakasih ?? 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
       );
       await _controller.updateSettings(updated);
       Get.snackbar('Sukses', 'Pengaturan WO berhasil disimpan', snackPosition: SnackPosition.BOTTOM);

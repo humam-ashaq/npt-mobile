@@ -1,9 +1,12 @@
+import 'item_model.dart';
+
 class PaketVendorModel {
   final int? id;
   final int vendorId;
   final String namaPaketVendor;
   final int hargaCollab;
   final int hargaPublish;
+  List<ItemModel>? items;
 
   PaketVendorModel({
     this.id,

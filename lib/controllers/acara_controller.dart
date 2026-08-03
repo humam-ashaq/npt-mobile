@@ -4,6 +4,11 @@ import '../models/acara_model.dart';
 import '../models/acara_detail_item_model.dart';
 import '../models/termin_model.dart';
 import '../database/db_helper.dart';
+import '../models/paket_vendor_model.dart';
+import '../models/item_model.dart';
+import 'vendor_controller.dart';
+import 'paket_vendor_controller.dart';
+import 'item_controller.dart';
 
 class AcaraController extends GetxController {
   var acaraListJoined = <Map<String, dynamic>>[].obs;
@@ -22,6 +27,45 @@ class AcaraController extends GetxController {
   var filterStatus = 'Semua'.obs;
   var currentPage = 1.obs;
   final int itemsPerPage = 10;
+
+  // Bottom Sheet Filter State for AcaraDetailPage
+  var bsSelectedCategory = 'Pilih Kategori'.obs;
+  var bsSelectedVendor = 'Pilih Vendor'.obs;
+
+  void resetBottomSheetFilters() {
+    bsSelectedCategory.value = 'Pilih Kategori';
+    bsSelectedVendor.value = 'Pilih Vendor';
+  }
+
+  List<String> get bsAvailableVendors {
+    if (bsSelectedCategory.value == 'Pilih Kategori') return ['Pilih Vendor'];
+    final vendorCtrl = Get.find<VendorController>();
+    final vendors = vendorCtrl.vendorList
+        .where((v) => v.kategori == bsSelectedCategory.value)
+        .map((v) => v.namaVendor)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['Pilih Vendor', ...vendors];
+  }
+
+  List<PaketVendorModel> get bsFilteredPaketVendors {
+    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
+    final pvCtrl = Get.find<PaketVendorController>();
+    final vendorCtrl = Get.find<VendorController>();
+    final vid = vendorCtrl.vendorList.firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)?.id;
+    if (vid == null) return [];
+    return pvCtrl.paketVendorList.where((pv) => pv.vendorId == vid).toList();
+  }
+
+  List<ItemModel> get bsFilteredItems {
+    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
+    final itemCtrl = Get.find<ItemController>();
+    final vendorCtrl = Get.find<VendorController>();
+    final vid = vendorCtrl.vendorList.firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)?.id;
+    if (vid == null) return [];
+    return itemCtrl.itemList.where((item) => item.vendorId == vid).toList();
+  }
 
   void updateSearchQuery(String query) {
     searchQuery.value = query;

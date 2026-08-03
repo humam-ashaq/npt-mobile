@@ -3,10 +3,70 @@ import 'package:sqflite/sqflite.dart';
 import '../models/paket_vendor_model.dart';
 import '../models/paket_vendor_detail_model.dart';
 import '../database/db_helper.dart';
+import 'vendor_controller.dart';
 
 class PaketVendorController extends GetxController {
   var paketVendorList = <PaketVendorModel>[].obs;
   var currentPaketVendorItems = <Map<String, dynamic>>[].obs;
+
+  var searchPaketQuery = ''.obs;
+  var selectedPaketCategory = 'Semua'.obs;
+  var selectedPaketVendor = 'Semua Vendor'.obs;
+  var currentPaketVendorPage = 1.obs;
+  final int paketVendorItemsPerPage = 10;
+
+  List<String> get availableVendorsForFilter {
+    final vendorCtrl = Get.find<VendorController>();
+    if (selectedPaketCategory.value == 'Semua') {
+      return ['Semua Vendor', ...vendorCtrl.vendorList.map((v) => v.namaVendor).toSet().toList()..sort()];
+    }
+    return ['Semua Vendor', ...vendorCtrl.vendorList.where((v) => v.kategori == selectedPaketCategory.value).map((v) => v.namaVendor).toSet().toList()..sort()];
+  }
+
+  List<PaketVendorModel> get paginatedPaketVendorList {
+    final vendorCtrl = Get.find<VendorController>();
+    
+    var filtered = paketVendorList.where((paket) {
+      final search = searchPaketQuery.value.toLowerCase();
+      final matchSearch = paket.namaPaketVendor.toLowerCase().contains(search);
+
+      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == paket.vendorId);
+      final vendorCat = vendor?.kategori ?? '';
+      final vendorName = vendor?.namaVendor ?? '';
+
+      final matchCat = selectedPaketCategory.value == 'Semua' || vendorCat == selectedPaketCategory.value;
+      final matchVen = selectedPaketVendor.value == 'Semua Vendor' || vendorName == selectedPaketVendor.value;
+
+      return matchSearch && matchCat && matchVen;
+    }).toList();
+
+    filtered.sort((a, b) => a.namaPaketVendor.toLowerCase().compareTo(b.namaPaketVendor.toLowerCase()));
+
+    final startIndex = (currentPaketVendorPage.value - 1) * paketVendorItemsPerPage;
+    if (startIndex >= filtered.length) return [];
+    
+    return filtered.skip(startIndex).take(paketVendorItemsPerPage).toList();
+  }
+
+  int get totalPaketVendorPages {
+    final vendorCtrl = Get.find<VendorController>();
+    
+    var filtered = paketVendorList.where((paket) {
+      final search = searchPaketQuery.value.toLowerCase();
+      final matchSearch = paket.namaPaketVendor.toLowerCase().contains(search);
+
+      final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == paket.vendorId);
+      final vendorCat = vendor?.kategori ?? '';
+      final vendorName = vendor?.namaVendor ?? '';
+
+      final matchCat = selectedPaketCategory.value == 'Semua' || vendorCat == selectedPaketCategory.value;
+      final matchVen = selectedPaketVendor.value == 'Semua Vendor' || vendorName == selectedPaketVendor.value;
+
+      return matchSearch && matchCat && matchVen;
+    }).toList();
+    
+    return (filtered.length / paketVendorItemsPerPage).ceil() == 0 ? 1 : (filtered.length / paketVendorItemsPerPage).ceil();
+  }
 
   @override
   void onInit() {

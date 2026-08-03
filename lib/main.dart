@@ -19,7 +19,9 @@ import 'views/master/klien_page.dart';
 import 'views/master/vendor_page.dart';
 import 'views/master/item_page.dart';
 import 'views/master/paket_wo_page.dart';
+import 'views/master/paket_wo_detail_page.dart';
 import 'views/master/paket_vendor_page.dart';
+import 'views/master/paket_vendor_detail_page.dart';
 import 'views/master/profil_wo_page.dart';
 import 'views/acara_form_page.dart';
 import 'views/acara_detail_page.dart';
@@ -75,12 +77,14 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/master-vendor', page: () => const VendorPage()),
         GetPage(name: '/master-item', page: () => const ItemPage()),
         GetPage(name: '/master-paket-wo', page: () => const PaketWoPage()),
+        GetPage(name: '/paket-wo-detail', page: () => const PaketWoDetailPage()),
         GetPage(name: '/master-paket-vendor', page: () => const PaketVendorPage()),
         GetPage(name: '/master-profil-wo', page: () => const ProfilWoPage()),
         GetPage(name: '/acara-form', page: () => const AcaraFormPage()),
         GetPage(name: '/acara-detail', page: () => const AcaraDetailPage()),
         GetPage(name: '/buku-tamu', page: () => const BukuTamuPage()),
         GetPage(name: '/paket-detail', page: () => const PaketDetailPage()),
+        GetPage(name: '/paket-vendor-detail', page: () => const PaketVendorDetailPage()),
       ],
     );
   }

@@ -22,6 +22,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
   final _bankAccountNumCtrl = TextEditingController();
   final _bankAccountNameCtrl = TextEditingController();
   final _syaratKetentuanCtrl = TextEditingController();
+  final _kalimatTerimakasihCtrl = TextEditingController();
 
   final PengaturanWoController _controller = Get.find<PengaturanWoController>();
 
@@ -38,6 +39,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
       _bankAccountNumCtrl.text = data.bankAccountNumber;
       _bankAccountNameCtrl.text = data.bankAccountName;
       _syaratKetentuanCtrl.text = data.syaratKetentuan;
+      _kalimatTerimakasihCtrl.text = data.kalimatTerimakasih;
     }
   }
 
@@ -49,6 +51,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
         bankAccountNumber: _bankAccountNumCtrl.text.trim(),
         bankAccountName: _bankAccountNameCtrl.text.trim(),
         syaratKetentuan: _syaratKetentuanCtrl.text.trim(),
+        kalimatTerimakasih: _kalimatTerimakasihCtrl.text.trim(),
       );
       await _controller.updateSettings(updated);
       Get.snackbar('Sukses', 'Pengaturan WO berhasil disimpan', snackPosition: SnackPosition.BOTTOM);
@@ -90,9 +93,22 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
     }
   }
 
+  InputDecoration _inputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.grey.shade50,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF0F3D68))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[50],
       drawer: const AppDrawer(currentRoute: '/master-profil-wo'),
       appBar: AppBar(
         title: const Text('Profil WO', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
@@ -122,36 +138,81 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Informasi Rekening', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _bankNameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nama Bank (contoh: Bank BCA)', border: OutlineInputBorder()),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Informasi Rekening', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F3D68))),
+                      const Divider(height: 24),
+                      TextFormField(
+                        controller: _bankNameCtrl,
+                        decoration: _inputDecoration('Nama Bank (contoh: Bank BCA)'),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _bankAccountNumCtrl,
+                        decoration: _inputDecoration('No. Rekening'),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _bankAccountNameCtrl,
+                        decoration: _inputDecoration('Atas Nama'),
+                      ),
+                    ],
+                  ),
                 ),
+                
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _bankAccountNumCtrl,
-                  decoration: const InputDecoration(labelText: 'No. Rekening', border: OutlineInputBorder()),
+                
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Pengaturan Dokumen (PDF)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0F3D68))),
+                      const Divider(height: 24),
+                      TextFormField(
+                        controller: _syaratKetentuanCtrl,
+                        decoration: _inputDecoration('Syarat & Ketentuan'),
+                        maxLines: 4,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _kalimatTerimakasihCtrl,
+                        decoration: _inputDecoration('Kalimat Terimakasih'),
+                        maxLines: 2,
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _bankAccountNameCtrl,
-                  decoration: const InputDecoration(labelText: 'Atas Nama', border: OutlineInputBorder()),
+
+                const SizedBox(height: 32),
+                
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _saveData,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F3D68),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Simpan Pengaturan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
                 ),
                 const SizedBox(height: 32),
-                const Text('Syarat & Ketentuan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _syaratKetentuanCtrl,
-                  decoration: const InputDecoration(labelText: 'Syarat & Ketentuan', border: OutlineInputBorder()),
-                  maxLines: 5,
-                ),
-                const SizedBox(height: 32),
-                ElevatedButton(
-                  onPressed: _saveData,
-                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text('Simpan Pengaturan', style: TextStyle(fontSize: 16)),
-                ),
               ],
             ),
           ),

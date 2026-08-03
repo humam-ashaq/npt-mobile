@@ -3,10 +3,100 @@ import 'package:sqflite/sqflite.dart';
 import '../models/paket_model.dart';
 import '../models/paket_detail_item_model.dart';
 import '../database/db_helper.dart';
+import 'vendor_controller.dart';
+import 'paket_vendor_controller.dart';
+import 'item_controller.dart';
+import '../models/paket_vendor_model.dart';
+import '../models/item_model.dart';
 
 class PaketController extends GetxController {
   var paketList = <PaketModel>[].obs;
   var currentPaketItems = <Map<String, dynamic>>[].obs;
+  var currentPaketVendors = <Map<String, dynamic>>[].obs;
+
+  var searchPaketWoQuery = ''.obs;
+  var currentPaketWoPage = 1.obs;
+  final int paketWoItemsPerPage = 10;
+
+  // Bottom Sheet Filter State
+  var bsSelectedCategory = 'Pilih Kategori'.obs;
+  var bsSelectedVendor = 'Pilih Vendor'.obs;
+
+  void resetBottomSheetFilters() {
+    bsSelectedCategory.value = 'Pilih Kategori';
+    bsSelectedVendor.value = 'Pilih Vendor';
+  }
+
+  List<String> get bsAvailableVendors {
+    if (bsSelectedCategory.value == 'Pilih Kategori') {
+      return ['Pilih Vendor'];
+    }
+    final vendorCtrl = Get.find<VendorController>();
+    final vendors = vendorCtrl.vendorList
+        .where((v) => v.kategori == bsSelectedCategory.value)
+        .map((v) => v.namaVendor)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['Pilih Vendor', ...vendors];
+  }
+
+  List<PaketVendorModel> get bsFilteredPaketVendors {
+    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
+    
+    final pvCtrl = Get.find<PaketVendorController>();
+    final vendorCtrl = Get.find<VendorController>();
+    
+    final selectedVendorId = vendorCtrl.vendorList
+        .firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)
+        ?.id;
+        
+    if (selectedVendorId == null) return [];
+    
+    return pvCtrl.paketVendorList
+        .where((pv) => pv.vendorId == selectedVendorId)
+        .toList();
+  }
+
+  List<ItemModel> get bsFilteredItems {
+    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
+    
+    final itemCtrl = Get.find<ItemController>();
+    final vendorCtrl = Get.find<VendorController>();
+    
+    final selectedVendorId = vendorCtrl.vendorList
+        .firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)
+        ?.id;
+        
+    if (selectedVendorId == null) return [];
+    
+    return itemCtrl.itemList
+        .where((item) => item.vendorId == selectedVendorId)
+        .toList();
+  }
+
+  List<PaketModel> get paginatedPaketWoList {
+    var filtered = paketList.where((paket) {
+      final search = searchPaketWoQuery.value.toLowerCase();
+      return paket.namaPaket.toLowerCase().contains(search);
+    }).toList();
+
+    filtered.sort((a, b) => a.namaPaket.toLowerCase().compareTo(b.namaPaket.toLowerCase()));
+
+    final startIndex = (currentPaketWoPage.value - 1) * paketWoItemsPerPage;
+    if (startIndex >= filtered.length) return [];
+    
+    return filtered.skip(startIndex).take(paketWoItemsPerPage).toList();
+  }
+
+  int get totalPaketWoPages {
+    var filtered = paketList.where((paket) {
+      final search = searchPaketWoQuery.value.toLowerCase();
+      return paket.namaPaket.toLowerCase().contains(search);
+    }).toList();
+    
+    return (filtered.length / paketWoItemsPerPage).ceil() == 0 ? 1 : (filtered.length / paketWoItemsPerPage).ceil();
+  }
 
   @override
   void onInit() {
@@ -68,5 +158,33 @@ class PaketController extends GetxController {
   Future<void> removeItemFromPaket(int detailId, int paketId) async {
     await DbHelper.instance.deletePaketDetailItem(detailId);
     await loadPaketItems(paketId);
+  }
+
+  Future<void> loadPaketVendors(int paketId) async {
+    final list = await DbHelper.instance.getPaketVendorJoined(paketId);
+    currentPaketVendors.value = list;
+  }
+
+  Future<void> addPaketVendorToPaket(int paketId, int paketVendorId) async {
+    try {
+      await DbHelper.instance.insertPaketDetailPaketVendor({
+        'paket_id': paketId,
+        'paket_vendor_id': paketVendorId,
+      });
+      await loadPaketVendors(paketId);
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        Get.snackbar('Gagal', 'Paket Vendor ini sudah ada di dalam paket WO.');
+      } else {
+        Get.snackbar('Error', 'Terjadi kesalahan database: $e');
+      }
+    } catch (e) {
+      Get.snackbar('Error', 'Terjadi kesalahan: $e');
+    }
+  }
+
+  Future<void> removePaketVendorFromPaket(int detailId, int paketId) async {
+    await DbHelper.instance.deletePaketDetailPaketVendor(detailId);
+    await loadPaketVendors(paketId);
   }
 }

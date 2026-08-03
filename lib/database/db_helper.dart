@@ -26,7 +26,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 7, // Bump version for pengaturan_wo and waktu_acara
+      version: 9, 
 
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
@@ -146,6 +146,23 @@ class DbHelper {
       // Drop old and rename
       await db.execute('DROP TABLE acara_detail_item');
       await db.execute('ALTER TABLE acara_detail_item_v6 RENAME TO acara_detail_item');
+    }
+    if (oldVersion < 9) {
+      try {
+        await db.execute('ALTER TABLE pengaturan_wo ADD COLUMN kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal."');
+      } catch (_) {}
+    }
+    if (oldVersion < 8) {
+      await db.execute('''
+        CREATE TABLE paket_detail_paket_vendor (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          paket_id INTEGER NOT NULL,
+          paket_vendor_id INTEGER NOT NULL,
+          FOREIGN KEY (paket_id) REFERENCES master_paket (id) ON DELETE CASCADE,
+          FOREIGN KEY (paket_vendor_id) REFERENCES master_paket_vendor (id) ON DELETE RESTRICT,
+          UNIQUE(paket_id, paket_vendor_id)
+        )
+      ''');
     }
     if (oldVersion < 7) {
       // 1. Create singleton WO Settings table
@@ -309,6 +326,17 @@ class DbHelper {
       )
     ''');
 
+    await db.execute('''
+      CREATE TABLE paket_detail_paket_vendor (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        paket_id INTEGER NOT NULL,
+        paket_vendor_id INTEGER NOT NULL,
+        FOREIGN KEY (paket_id) REFERENCES master_paket (id) ON DELETE CASCADE,
+        FOREIGN KEY (paket_vendor_id) REFERENCES master_paket_vendor (id) ON DELETE RESTRICT,
+        UNIQUE(paket_id, paket_vendor_id)
+      )
+    ''');
+
     // Create v6 tables for fresh install
     await db.execute('''
       CREATE TABLE master_paket_vendor (
@@ -339,7 +367,8 @@ class DbHelper {
         bank_name TEXT,
         bank_account_number TEXT,
         bank_account_name TEXT,
-        syarat_ketentuan TEXT
+        syarat_ketentuan TEXT,
+        kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal."
       )
     ''');
     await db.insert('pengaturan_wo', {
@@ -348,6 +377,7 @@ class DbHelper {
       'bank_account_number': '',
       'bank_account_name': '',
       'syarat_ketentuan': '',
+      'kalimat_terimakasih': 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
     });
   }
 
@@ -436,11 +466,47 @@ class DbHelper {
 
   Future<List<Map<String, dynamic>>> getPaketItemsJoined(int paketId) async {
     Database db = await instance.database;
-    final String query = '''
-      SELECT pdi.id as detail_id, pdi.item_id, i.nama_item, i.harga_dasar, i.harga_collab, i.harga_publish
-      FROM paket_detail_item pdi
-      JOIN master_item i ON pdi.item_id = i.id
-      WHERE pdi.paket_id = ?
+    final query = '''
+      SELECT 
+        d.id as detail_id, 
+        d.item_id, 
+        i.nama_item, 
+        i.harga_collab, 
+        i.harga_publish,
+        v.nama_vendor as vendor_name
+      FROM paket_detail_item d
+      JOIN master_item i ON d.item_id = i.id
+      JOIN master_vendor v ON i.vendor_id = v.id
+      WHERE d.paket_id = ?
+    ''';
+    return await db.rawQuery(query, [paketId]);
+  }
+
+  // --- CRUD paket_detail_paket_vendor ---
+  Future<int> insertPaketDetailPaketVendor(Map<String, dynamic> detail) async {
+    Database db = await instance.database;
+    return await db.insert('paket_detail_paket_vendor', detail);
+  }
+
+  Future<int> deletePaketDetailPaketVendor(int id) async {
+    Database db = await instance.database;
+    return await db.delete('paket_detail_paket_vendor', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getPaketVendorJoined(int paketId) async {
+    Database db = await instance.database;
+    final query = '''
+      SELECT 
+        d.id as detail_id, 
+        d.paket_vendor_id, 
+        pv.nama_paket_vendor, 
+        pv.harga_collab, 
+        pv.harga_publish,
+        v.nama_vendor as vendor_name
+      FROM paket_detail_paket_vendor d
+      JOIN master_paket_vendor pv ON d.paket_vendor_id = pv.id
+      JOIN master_vendor v ON pv.vendor_id = v.id
+      WHERE d.paket_id = ?
     ''';
     return await db.rawQuery(query, [paketId]);
   }
