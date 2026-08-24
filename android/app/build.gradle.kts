@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.example.npt_mobile"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -40,10 +40,12 @@ android {
 
     applicationVariants.all {
         val variant = this
-        if (variant.buildType.name == "release") {
-            variant.outputs.all {
-                val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-                output.outputFileName = "npt-mobile-v${variant.versionName}.apk"
+        outputs.all {
+            // Cast to BaseVariantOutputImpl to modify the outputFileName in Kotlin DSL
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            if (variant.buildType.name == "release") {
+                val appName = "npt-mobile"
+                output.outputFileName = "${appName}-v${variant.versionName}.apk"
             }
         }
     }
