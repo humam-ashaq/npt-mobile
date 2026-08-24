@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'app_watermark.dart';
 
 class AppDrawer extends StatelessWidget {
   final String currentRoute;
@@ -148,19 +149,7 @@ class AppDrawer extends StatelessWidget {
                 vertical: 8.0,
                 horizontal: 8.0,
               ),
-              child: Column(
-                children: [
-                  const Text(
-                    'NPT Mobile v1.0.0',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '© 2026 Nikahan Project Tegal',
-                    style: TextStyle(fontSize: 10, color: Colors.grey.shade400),
-                  ),
-                ],
-              ),
+              child: const AppWatermark(),
             ),
           ),
         ],

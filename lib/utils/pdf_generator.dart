@@ -631,7 +631,7 @@ class PdfGenerator {
                                 pw.MainAxisAlignment.spaceBetween,
                             children: [
                               pw.Text(
-                                'Diskon Berkah NPT:',
+                                '${woSettings?.namaDiskon ?? "Diskon Spesial"}:',
                                 style: pw.TextStyle(
                                   color: diskonBerkahNPT < 0
                                       ? PdfColors.red800
@@ -728,7 +728,7 @@ class PdfGenerator {
                                 pw.MainAxisAlignment.spaceBetween,
                             children: [
                               pw.Text(
-                                'Diskon Berkah NPT:',
+                                '${woSettings?.namaDiskon ?? "Diskon Spesial"}:',
                                 style: pw.TextStyle(
                                   color: diskonBerkahNPT < 0
                                       ? PdfColors.red800

@@ -26,7 +26,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 11,
+      version: 12,
 
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
@@ -201,6 +201,13 @@ class DbHelper {
         );
       } catch (_) {}
     }
+    if (oldVersion < 12) {
+      try {
+        await db.execute(
+          'ALTER TABLE pengaturan_wo ADD COLUMN nama_diskon TEXT DEFAULT "Diskon Spesial"',
+        );
+      } catch (_) {}
+    }
     if (oldVersion < 8) {
       await db.execute('''
         CREATE TABLE paket_detail_paket_vendor (
@@ -221,7 +228,8 @@ class DbHelper {
           bank_name TEXT,
           bank_account_number TEXT,
           bank_account_name TEXT,
-          syarat_ketentuan TEXT
+          syarat_ketentuan TEXT,
+          nama_diskon TEXT DEFAULT "Diskon Spesial"
         )
       ''');
       await db.insert('pengaturan_wo', {
@@ -230,6 +238,7 @@ class DbHelper {
         'bank_account_number': '',
         'bank_account_name': '',
         'syarat_ketentuan': '',
+        'nama_diskon': 'Diskon Spesial',
       });
 
       // 2. Add waktu_acara to acara table
@@ -422,7 +431,8 @@ class DbHelper {
         bank_account_number TEXT,
         bank_account_name TEXT,
         syarat_ketentuan TEXT,
-        kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal."
+        kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.",
+        nama_diskon TEXT DEFAULT "Diskon Spesial"
       )
     ''');
     await db.insert('pengaturan_wo', {
@@ -433,6 +443,7 @@ class DbHelper {
       'syarat_ketentuan': '',
       'kalimat_terimakasih':
           'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
+      'nama_diskon': 'Diskon Spesial',
     });
   }
 

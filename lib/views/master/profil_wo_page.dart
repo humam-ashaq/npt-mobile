@@ -3,11 +3,6 @@ import 'package:get/get.dart';
 import '../../controllers/pengaturan_wo_controller.dart';
 import '../../models/pengaturan_wo_model.dart';
 import '../../widgets/app_drawer.dart';
-import '../../database/db_helper.dart';
-import '../../controllers/klien_controller.dart';
-import '../../controllers/vendor_controller.dart';
-import '../../controllers/item_controller.dart';
-import '../../controllers/acara_controller.dart';
 
 class ProfilWoPage extends StatefulWidget {
   const ProfilWoPage({Key? key}) : super(key: key);
@@ -23,6 +18,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
   final _bankAccountNameCtrl = TextEditingController();
   final _syaratKetentuanCtrl = TextEditingController();
   final _kalimatTerimakasihCtrl = TextEditingController();
+  final _namaDiskonCtrl = TextEditingController();
 
   final PengaturanWoController _controller = Get.find<PengaturanWoController>();
 
@@ -40,6 +36,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
       _bankAccountNameCtrl.text = data.bankAccountName;
       _syaratKetentuanCtrl.text = data.syaratKetentuan;
       _kalimatTerimakasihCtrl.text = data.kalimatTerimakasih;
+      _namaDiskonCtrl.text = data.namaDiskon;
     }
   }
 
@@ -52,46 +49,13 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
         bankAccountName: _bankAccountNameCtrl.text.trim(),
         syaratKetentuan: _syaratKetentuanCtrl.text.trim(),
         kalimatTerimakasih: _kalimatTerimakasihCtrl.text.trim(),
+        namaDiskon: _namaDiskonCtrl.text.trim(),
       );
       await _controller.updateSettings(updated);
       Get.snackbar('Sukses', 'Pengaturan WO berhasil disimpan', snackPosition: SnackPosition.BOTTOM);
     }
   }
 
-  Future<void> _seedDummyData(BuildContext context) async {
-    final confirm = await Get.defaultDialog<bool>(
-      title: 'Konfirmasi',
-      middleText: 'Ini akan menambahkan data dummy ke database. Lanjutkan?',
-      textConfirm: 'Ya',
-      textCancel: 'Batal',
-      confirmTextColor: Colors.white,
-      onConfirm: () => Get.back(result: true),
-      onCancel: () => Get.back(result: false),
-    );
-
-    if (confirm != true) return;
-
-    Get.dialog(
-      const Center(child: CircularProgressIndicator()),
-      barrierDismissible: false,
-    );
-
-    try {
-      await DbHelper.instance.seedDummyData();
-      
-      Get.find<KlienController>().loadKlienList();
-      Get.find<VendorController>().loadVendorList();
-      Get.find<ItemController>().loadItemList();
-      Get.find<AcaraController>().loadAcaraList();
-      Get.find<PengaturanWoController>().loadSettings();
-      
-      Get.back(); // Close loading
-      Get.snackbar('Berhasil', '✅ Data dummy berhasil ditambahkan!', snackPosition: SnackPosition.BOTTOM);
-    } catch (e) {
-      Get.back(); // Close loading
-      Get.snackbar('Gagal', 'Terjadi kesalahan: $e', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);
-    }
-  }
 
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
@@ -119,13 +83,7 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
           preferredSize: const Size.fromHeight(2),
           child: Container(color: const Color(0xFF0F3D68), height: 2),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bug_report, color: Color(0xFF0F3D68)),
-            tooltip: 'Generate Dummy Data',
-            onPressed: () => _seedDummyData(context),
-          ),
-        ],
+        actions: [],
       ),
       body: Obx(() {
         if (_controller.settings.value == null) {
@@ -192,6 +150,11 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
                         controller: _kalimatTerimakasihCtrl,
                         decoration: _inputDecoration('Kalimat Terimakasih'),
                         maxLines: 2,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _namaDiskonCtrl,
+                        decoration: _inputDecoration('Nama Diskon di Invoice (Contoh: Diskon Spesial)'),
                       ),
                     ],
                   ),

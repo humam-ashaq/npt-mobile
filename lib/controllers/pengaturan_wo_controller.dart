@@ -22,6 +22,7 @@ class PengaturanWoController extends GetxController {
         bankAccountName: '',
         syaratKetentuan: '',
         kalimatTerimakasih: 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
+        namaDiskon: 'Diskon Spesial',
       );
     }
   }

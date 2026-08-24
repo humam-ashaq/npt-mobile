@@ -5,6 +5,7 @@ class PengaturanWoModel {
   final String bankAccountName;
   final String syaratKetentuan;
   final String kalimatTerimakasih;
+  final String namaDiskon;
 
   PengaturanWoModel({
     this.id = 1,
@@ -13,6 +14,7 @@ class PengaturanWoModel {
     required this.bankAccountName,
     required this.syaratKetentuan,
     required this.kalimatTerimakasih,
+    this.namaDiskon = 'Diskon Spesial',
   });
 
   factory PengaturanWoModel.fromMap(Map<String, dynamic> map) {
@@ -23,6 +25,7 @@ class PengaturanWoModel {
       bankAccountName: map['bank_account_name'] as String? ?? '',
       syaratKetentuan: map['syarat_ketentuan'] as String? ?? '',
       kalimatTerimakasih: map['kalimat_terimakasih'] as String? ?? 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
+      namaDiskon: map['nama_diskon'] as String? ?? 'Diskon Spesial',
     );
   }
 
@@ -34,11 +37,12 @@ class PengaturanWoModel {
       'bank_account_name': bankAccountName,
       'syarat_ketentuan': syaratKetentuan,
       'kalimat_terimakasih': kalimatTerimakasih,
+      'nama_diskon': namaDiskon,
     };
   }
 
   @override
   String toString() {
-    return 'PengaturanWoModel(id: $id, bankName: $bankName, bankAccountNumber: $bankAccountNumber, bankAccountName: $bankAccountName, syaratKetentuan: $syaratKetentuan, kalimatTerimakasih: $kalimatTerimakasih)';
+    return 'PengaturanWoModel(id: $id, bankName: $bankName, bankAccountNumber: $bankAccountNumber, bankAccountName: $bankAccountName, syaratKetentuan: $syaratKetentuan, kalimatTerimakasih: $kalimatTerimakasih, namaDiskon: $namaDiskon)';
   }
 }

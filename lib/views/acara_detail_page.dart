@@ -119,9 +119,10 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Acara ID: #${acara.id}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      'Klien: ${controller.currentAcara.value?.klienId != null ? (Get.find<KlienController>().klienList.firstWhereOrNull((k) => k.id == controller.currentAcara.value?.klienId)?.displayName ?? "Klien Tidak Diketahui") : "Klien Tidak Diketahui"}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
+                    const SizedBox(height: 4),
                     Text(
                       'Tanggal: ${DateFormatter.format(acara.tanggalAcara)}',
                     ),
@@ -257,7 +258,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceBetween,
                                           children: [
-                                            const Text('Diskon Berkah NPT'),
+                                            Text(Get.find<PengaturanWoController>().settings.value?.namaDiskon ?? 'Diskon Spesial'),
                                             Text(
                                               'Rp ${ThousandSeparatorFormatter.format(controller.diskonBerkahNPT.value)}',
                                               style: TextStyle(
