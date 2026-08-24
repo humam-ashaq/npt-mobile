@@ -10,7 +10,7 @@ import '../controllers/paket_controller.dart';
 import '../controllers/paket_vendor_controller.dart';
 import '../controllers/pengaturan_wo_controller.dart';
 import 'package:flutter/services.dart';
-import '../utils/pdf_generator.dart';
+import '../core/utils/pdf_generator.dart';
 import '../models/acara_detail_item_model.dart';
 import '../utils/thousand_formatter.dart';
 

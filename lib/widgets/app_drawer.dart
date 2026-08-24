@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'app_watermark.dart';
+import '../core/widgets/app_watermark.dart';
 
 class AppDrawer extends StatelessWidget {
   final String currentRoute;

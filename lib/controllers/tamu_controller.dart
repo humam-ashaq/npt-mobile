@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 import '../models/tamu_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 
 class TamuController extends GetxController {
   var allTamuList = <TamuModel>[].obs;

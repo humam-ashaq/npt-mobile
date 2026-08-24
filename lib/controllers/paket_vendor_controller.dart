@@ -2,7 +2,7 @@ import 'package:get/get.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/paket_vendor_model.dart';
 import '../models/paket_vendor_detail_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 import 'vendor_controller.dart';
 
 class PaketVendorController extends GetxController {

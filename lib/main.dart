@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'database/db_helper.dart';
+import 'core/utils/db_helper.dart';
 import 'controllers/klien_controller.dart';
 import 'controllers/vendor_controller.dart';
 import 'controllers/paket_vendor_controller.dart';

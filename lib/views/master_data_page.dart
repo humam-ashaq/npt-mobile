@@ -14,7 +14,7 @@ import '../controllers/pengaturan_wo_controller.dart';
 import '../models/pengaturan_wo_model.dart';
 import 'package:flutter/services.dart';
 import '../utils/thousand_formatter.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 import '../controllers/acara_controller.dart';
 
 class MasterDataPage extends StatelessWidget {

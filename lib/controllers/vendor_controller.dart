@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/vendor_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 
 class VendorController extends GetxController {
   static VendorController get to => Get.find<VendorController>();

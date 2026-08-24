@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 import '../models/pengaturan_wo_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 
 class PengaturanWoController extends GetxController {
   var settings = Rxn<PengaturanWoModel>();

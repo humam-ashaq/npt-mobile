@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../widgets/app_watermark.dart';
+import '../core/widgets/app_watermark.dart';
 
 class MainDashboardPage extends StatelessWidget {
   const MainDashboardPage({Key? key}) : super(key: key);

@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/acara_model.dart';
 import '../models/acara_detail_item_model.dart';
 import '../models/termin_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 import '../models/paket_vendor_model.dart';
 import '../models/item_model.dart';
 import 'vendor_controller.dart';

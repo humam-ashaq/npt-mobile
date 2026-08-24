@@ -2,7 +2,7 @@ import 'package:get/get.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/paket_model.dart';
 import '../models/paket_detail_item_model.dart';
-import '../database/db_helper.dart';
+import '../core/utils/db_helper.dart';
 import 'vendor_controller.dart';
 import 'paket_vendor_controller.dart';
 import 'item_controller.dart';
