@@ -119,13 +119,8 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
                                 ),
                               ),
                               onPressed: () {
-                                if (paket != null) {
-                                  _controller.addItemToPaketVendor(
-                                    paket!.id!,
-                                    item.id!,
-                                  );
-                                }
                                 Get.back();
+                                _showAddConfigDialog(item);
                               },
                               child: const Text('Tambah'),
                             ),
@@ -140,15 +135,346 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
     );
   }
 
+  void _showAddConfigDialog(ItemModel item) {
+    final kuantitasCtrl = TextEditingController(text: '1');
+    final satuanCtrl = TextEditingController();
+
+    final vendor = _vendorController.vendorList.firstWhereOrNull(
+      (v) => v.id == paket?.vendorId,
+    );
+    final vendorKategori = vendor?.kategori ?? 'Lainnya';
+
+    final panjangCtrl = TextEditingController();
+    final lebarCtrl = TextEditingController();
+    bool isPerMeter = false;
+
+    void calculateLuas() {
+      if (isPerMeter) {
+        final p = double.tryParse(panjangCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final l = double.tryParse(lebarCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final area = (p * l).ceil();
+        if (area > 0) kuantitasCtrl.text = area.toString();
+        satuanCtrl.text = '${panjangCtrl.text}x${lebarCtrl.text}';
+      }
+    }
+
+    panjangCtrl.addListener(calculateLuas);
+    lebarCtrl.addListener(calculateLuas);
+
+    String labelKuantitas = 'Kuantitas';
+    String labelSatuan = 'Satuan (Pax, Unit, dll)';
+    if (vendorKategori == 'Tent') {
+      labelKuantitas = 'Jumlah Tenda';
+      labelSatuan = 'Ukuran (Cth: 6x10)';
+    } else if (vendorKategori == 'Catering') {
+      labelKuantitas = 'Jumlah (Pax)';
+      labelSatuan = 'Satuan (Ketik: Pax)';
+    }
+
+    Get.dialog(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        title: Text(
+          'Konfigurasi ${item.namaItem}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        content: StatefulBuilder(
+          builder: (context, setState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (vendorKategori == 'Tent') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: panjangCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                          decoration: const InputDecoration(
+                            labelText: 'Panjang (m)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: lebarCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                          decoration: const InputDecoration(
+                            labelText: 'Lebar (m)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Harga Meteran (Hitung Luas)', style: TextStyle(fontSize: 14)),
+                    value: isPerMeter,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (val) {
+                      setState(() {
+                        isPerMeter = val ?? false;
+                        if (isPerMeter) {
+                          calculateLuas();
+                        } else {
+                          kuantitasCtrl.text = '1';
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                TextField(
+                  controller: kuantitasCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  readOnly: isPerMeter,
+                  decoration: InputDecoration(
+                    labelText: labelKuantitas,
+                    border: const OutlineInputBorder(),
+                    filled: isPerMeter,
+                    fillColor: isPerMeter ? Colors.grey.shade200 : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: satuanCtrl,
+                  decoration: InputDecoration(
+                    labelText: labelSatuan,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Batal')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F3D68),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (paket != null) {
+                final kuantitas = int.tryParse(kuantitasCtrl.text) ?? 1;
+                if (kuantitas <= 0) {
+                  Get.snackbar('Error', 'Kuantitas tidak boleh 0');
+                  return;
+                }
+                if (vendorKategori == 'Tent' && isPerMeter) {
+                  final p = double.tryParse(panjangCtrl.text.replaceAll(',', '.')) ?? 0.0;
+                  final l = double.tryParse(lebarCtrl.text.replaceAll(',', '.')) ?? 0.0;
+                  if (p <= 0 || l <= 0) {
+                    Get.snackbar('Error', 'Panjang dan Lebar tidak boleh 0');
+                    return;
+                  }
+                }
+                final satuan = satuanCtrl.text.isEmpty ? null : satuanCtrl.text;
+                _controller.addItemToPaketVendor(
+                  paket!.id!,
+                  item.id!,
+                  kuantitas: kuantitas,
+                  satuan: satuan,
+                );
+              }
+              Get.back();
+            },
+            child: const Text('Simpan & Tambah'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditConfigDialog(Map<String, dynamic> item) {
+    final kuantitasCtrl = TextEditingController(
+      text: item['kuantitas']?.toString() ?? '1',
+    );
+    final satuanCtrl = TextEditingController(
+      text: item['satuan']?.toString() ?? '',
+    );
+
+    final vendor = _vendorController.vendorList.firstWhereOrNull(
+      (v) => v.id == paket?.vendorId,
+    );
+    final vendorKategori = vendor?.kategori ?? 'Lainnya';
+
+    final panjangCtrl = TextEditingController();
+    final lebarCtrl = TextEditingController();
+    bool isPerMeter = false;
+
+    // Initialization logic for Edit form
+    if (vendorKategori == 'Tent' && satuanCtrl.text.contains('x')) {
+      final parts = satuanCtrl.text.split('x');
+      if (parts.length == 2) {
+        final p = double.tryParse(parts[0].trim().replaceAll(',', '.'));
+        final l = double.tryParse(parts[1].trim().replaceAll(',', '.'));
+        if (p != null && l != null) {
+          panjangCtrl.text = parts[0].trim();
+          lebarCtrl.text = parts[1].trim();
+          final area = (p * l).ceil();
+          if (item['kuantitas'] == area) {
+            isPerMeter = true;
+          }
+        }
+      }
+    }
+
+    void calculateLuas() {
+      if (isPerMeter) {
+        final p = double.tryParse(panjangCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final l = double.tryParse(lebarCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final area = (p * l).ceil();
+        if (area > 0) kuantitasCtrl.text = area.toString();
+        satuanCtrl.text = '${panjangCtrl.text}x${lebarCtrl.text}';
+      }
+    }
+
+    panjangCtrl.addListener(calculateLuas);
+    lebarCtrl.addListener(calculateLuas);
+
+    String labelKuantitas = 'Kuantitas';
+    String labelSatuan = 'Satuan (Pax, Unit, dll)';
+    if (vendorKategori == 'Tent') {
+      labelKuantitas = 'Jumlah Tenda';
+      labelSatuan = 'Ukuran (Cth: 6x10)';
+    } else if (vendorKategori == 'Catering') {
+      labelKuantitas = 'Jumlah (Pax)';
+      labelSatuan = 'Satuan (Ketik: Pax)';
+    }
+
+    Get.dialog(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        title: Text(
+          'Edit Konfigurasi ${item['nama_item']}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        content: StatefulBuilder(
+          builder: (context, setState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (vendorKategori == 'Tent') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: panjangCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                          decoration: const InputDecoration(
+                            labelText: 'Panjang (m)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: lebarCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                          decoration: const InputDecoration(
+                            labelText: 'Lebar (m)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Harga Meteran (Hitung Luas)', style: TextStyle(fontSize: 14)),
+                    value: isPerMeter,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (val) {
+                      setState(() {
+                        isPerMeter = val ?? false;
+                        if (isPerMeter) {
+                          calculateLuas();
+                        } else {
+                          kuantitasCtrl.text = '1';
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                TextField(
+                  controller: kuantitasCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  readOnly: isPerMeter,
+                  decoration: InputDecoration(
+                    labelText: labelKuantitas,
+                    border: const OutlineInputBorder(),
+                    filled: isPerMeter,
+                    fillColor: isPerMeter ? Colors.grey.shade200 : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: satuanCtrl,
+                  decoration: InputDecoration(
+                    labelText: labelSatuan,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Batal')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F3D68),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (paket != null) {
+                final kuantitas = int.tryParse(kuantitasCtrl.text) ?? 1;
+                if (kuantitas <= 0) {
+                  Get.snackbar('Error', 'Kuantitas tidak boleh 0');
+                  return;
+                }
+                if (vendorKategori == 'Tent' && isPerMeter) {
+                  final p = double.tryParse(panjangCtrl.text.replaceAll(',', '.')) ?? 0.0;
+                  final l = double.tryParse(lebarCtrl.text.replaceAll(',', '.')) ?? 0.0;
+                  if (p <= 0 || l <= 0) {
+                    Get.snackbar('Error', 'Panjang dan Lebar tidak boleh 0');
+                    return;
+                  }
+                }
+                final satuan = satuanCtrl.text.isEmpty ? null : satuanCtrl.text;
+                _controller.updateItemInPaketVendor(
+                  item['detail_id'],
+                  kuantitas,
+                  satuan,
+                  paket!.id!,
+                );
+              }
+              Get.back();
+            },
+            child: const Text('Simpan Perubahan'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showEditInfoForm() {
     if (paket == null) return;
     final namaCtrl = TextEditingController(text: paket!.namaPaketVendor);
-    final hargaCollabCtrl = TextEditingController(
-      text: ThousandSeparatorFormatter.format(paket!.hargaCollab),
-    );
-    final hargaPublishCtrl = TextEditingController(
-      text: ThousandSeparatorFormatter.format(paket!.hargaPublish),
-    );
 
     showModalBottomSheet(
       context: context,
@@ -205,52 +531,6 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: hargaCollabCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [ThousandSeparatorFormatter()],
-                  decoration: InputDecoration(
-                    labelText: 'Harga Beli / Modal (Internal)',
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF0F3D68)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: hargaPublishCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [ThousandSeparatorFormatter()],
-                  decoration: InputDecoration(
-                    labelText: 'Harga Jual / Publish (Klien)',
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF0F3D68)),
-                    ),
-                  ),
-                ),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -274,17 +554,13 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
                         id: paket!.id,
                         vendorId: paket!.vendorId,
                         namaPaketVendor: nama,
-                        hargaCollab: ThousandSeparatorFormatter.parse(
-                          hargaCollabCtrl.text,
-                        ),
-                        hargaPublish: ThousandSeparatorFormatter.parse(
-                          hargaPublishCtrl.text,
-                        ),
+                        hargaCollab: paket!.hargaCollab,
+                        hargaPublish: paket!.hargaPublish,
                       );
                       await _controller.updatePaketVendor(model);
 
                       // Refresh the local variable so UI reflects the new name/price immediately
-                      final updatedList = await _controller.paketVendorList;
+                      final updatedList = _controller.paketVendorList;
                       setState(() {
                         paket = updatedList.firstWhere(
                           (p) => p.id == paket!.id,
@@ -343,96 +619,103 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Package Info Card
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        paket!.namaPaketVendor,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F3D68),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blue),
-                      onPressed: _showEditInfoForm,
-                      tooltip: 'Edit Info Paket',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.store, size: 16, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Text(
-                      vendorName,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Harga Beli (Modal)',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        Text(
-                          'Rp ${ThousandSeparatorFormatter.format(paket!.hargaCollab)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'Harga Jual (Publish)',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        Text(
-                          'Rp ${ThousandSeparatorFormatter.format(paket!.hargaPublish)}',
-                          style: TextStyle(
+          Obx(() {
+            final reactivePaket =
+                _controller.paketVendorList.firstWhereOrNull(
+                  (p) => p.id == paket!.id,
+                ) ??
+                paket!;
+            return Container(
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black12,
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          reactivePaket.namaPaketVendor,
+                          style: const TextStyle(
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Colors.green.shade700,
-                            fontSize: 16,
+                            color: Color(0xFF0F3D68),
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.blue),
+                        onPressed: _showEditInfoForm,
+                        tooltip: 'Edit Info Paket',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.store, size: 16, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Text(
+                        vendorName,
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Harga Beli (Modal)',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                          Text(
+                            'Rp ${ThousandSeparatorFormatter.format(reactivePaket.hargaCollab)}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'Harga Jual (Publish)',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                          Text(
+                            'Rp ${ThousandSeparatorFormatter.format(reactivePaket.hargaPublish)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green.shade700,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
 
           // List Header
           const Padding(
@@ -471,7 +754,7 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
                     color: Colors.white,
                     child: ListTile(
                       title: Text(
-                        item['nama_item'] ?? 'Unknown Item',
+                        "${item['nama_item'] ?? 'Unknown Item'}${item['satuan'] != null && item['satuan'].toString().isNotEmpty ? ' (${item['kuantitas']} ${item['satuan']})' : (item['kuantitas'] != null && item['kuantitas'] > 1 ? ' (${item['kuantitas']})' : '')}",
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
@@ -481,15 +764,24 @@ class _PaketVendorDetailPageState extends State<PaketVendorDetailPage> {
                         'Beli: Rp ${ThousandSeparatorFormatter.format(item['harga_collab'])} | Jual: Rp ${ThousandSeparatorFormatter.format(item['harga_publish'])}',
                         style: const TextStyle(fontSize: 12),
                       ),
-                      trailing: IconButton(
-                        icon: const Icon(
-                          Icons.remove_circle_outline,
-                          color: Colors.red,
-                        ),
-                        onPressed: () => _confirmRemoveItem(
-                          item['detail_id'],
-                          item['nama_item'],
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit, color: Colors.blue),
+                            onPressed: () => _showEditConfigDialog(item),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.remove_circle_outline,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => _confirmRemoveItem(
+                              item['detail_id'],
+                              item['nama_item'],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );

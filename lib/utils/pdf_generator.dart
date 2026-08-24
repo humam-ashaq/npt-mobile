@@ -217,14 +217,11 @@ class PdfGenerator {
         : 'Nominal';
 
     // --- PAGE 1 DATA ---
-    final priceCarryingItems = details
-        .where((d) => d.isPaketParent || d.paketVendorRefId == null)
-        .toList();
-    final Map<int, List<AcaraDetailItemModel>> vendorGroupedPriceItems = {};
+    final Map<int, List<AcaraDetailItemModel>> vendorGroupedAllItems = {};
 
-    for (var d in priceCarryingItems) {
+    for (var d in details) {
       int vendorId = 0;
-      if (d.isPaketParent) {
+      if (d.paketVendorRefId != null) {
         final pv = paketVendors.firstWhere(
           (p) => p.id == d.paketVendorRefId,
           orElse: () => PaketVendorModel(
@@ -248,7 +245,17 @@ class PdfGenerator {
         );
         vendorId = item.vendorId;
       }
-      vendorGroupedPriceItems.putIfAbsent(vendorId, () => []).add(d);
+      vendorGroupedAllItems.putIfAbsent(vendorId, () => []).add(d);
+    }
+
+    final Map<int, List<AcaraDetailItemModel>> vendorGroupedPriceItems = {};
+    for (var entry in vendorGroupedAllItems.entries) {
+      final priceItems = entry.value
+          .where((d) => d.isPaketParent || d.paketVendorRefId == null)
+          .toList();
+      if (priceItems.isNotEmpty) {
+        vendorGroupedPriceItems[entry.key] = priceItems;
+      }
     }
 
     List<List<String>> tableDataPage1 = [];
@@ -260,8 +267,42 @@ class PdfGenerator {
       );
       final items = vendorGroupedPriceItems[vendorId]!;
 
-      final int sumBeli = items.fold(0, (sum, d) => sum + d.hargaCollab);
-      final int sumJual = items.fold(0, (sum, d) => sum + d.hargaPublish);
+      final int sumBeli = items.fold(
+        0,
+        (sum, d) => sum + (d.hargaCollab * d.kuantitas),
+      );
+      final int sumJual = items.fold(
+        0,
+        (sum, d) => sum + (d.hargaPublish * d.kuantitas),
+      );
+
+      // Determine Qty text
+      String qtyText = '1';
+      final allVendorItems = vendorGroupedAllItems[vendorId] ?? [];
+
+      if (vendor.kategori == 'Catering') {
+        final totalQty = allVendorItems.fold(
+          0,
+          (sum, d) => sum + (d.isPaketParent ? 0 : d.kuantitas),
+        );
+        final firstNonHeader = allVendorItems
+            .where((d) => !d.isPaketParent)
+            .firstOrNull;
+        final satuanStr =
+            (firstNonHeader != null &&
+                firstNonHeader.satuan != null &&
+                firstNonHeader.satuan!.isNotEmpty)
+            ? firstNonHeader.satuan!
+            : 'Pax';
+        qtyText = totalQty > 0 ? '$totalQty $satuanStr' : '1';
+      } else if (vendor.kategori == 'Tent' || vendor.kategori == 'Tenda') {
+        final satuanItem = allVendorItems.where(
+          (i) => i.satuan != null && i.satuan!.isNotEmpty,
+        );
+        if (satuanItem.isNotEmpty) {
+          qtyText = satuanItem.first.satuan!;
+        }
+      }
 
       String publishPriceDisplay = sumJual == 0
           ? 'FREE'
@@ -273,12 +314,14 @@ class PdfGenerator {
       if (isInternal) {
         tableDataPage1.add([
           '${vendor.kategori} by ${vendor.namaVendor}',
+          qtyText,
           collabPriceDisplay,
           publishPriceDisplay,
         ]);
       } else {
         tableDataPage1.add([
           '${vendor.kategori} by ${vendor.namaVendor}',
+          qtyText,
           publishPriceDisplay,
         ]);
       }
@@ -286,9 +329,9 @@ class PdfGenerator {
 
     if (tableDataPage1.isEmpty) {
       if (isInternal) {
-        tableDataPage1.add(['Tidak ada item', '-', '-']);
+        tableDataPage1.add(['Tidak ada item', '-', '-', '-']);
       } else {
-        tableDataPage1.add(['Tidak ada item', '-']);
+        tableDataPage1.add(['Tidak ada item', '-', '-']);
       }
     }
 
@@ -441,6 +484,7 @@ class PdfGenerator {
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
             ),
           ),
+          pw.SizedBox(height: 20),
         ],
       );
     }
@@ -475,8 +519,8 @@ class PdfGenerator {
 
             pw.TableHelper.fromTextArray(
               headers: isInternal
-                  ? ['Deskripsi', 'Harga Beli', 'Harga Jual']
-                  : ['Deskripsi', 'Harga'],
+                  ? ['Deskripsi', 'Qty', 'Harga Beli', 'Harga Jual']
+                  : ['Deskripsi', 'Qty', 'Harga'],
               data: tableDataPage1,
               border: pw.TableBorder.all(color: PdfColors.grey400),
               headerStyle: pw.TextStyle(
@@ -488,10 +532,15 @@ class PdfGenerator {
               cellAlignments: isInternal
                   ? {
                       0: pw.Alignment.centerLeft,
-                      1: pw.Alignment.centerRight,
+                      1: pw.Alignment.center,
                       2: pw.Alignment.centerRight,
+                      3: pw.Alignment.centerRight,
                     }
-                  : {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight},
+                  : {
+                      0: pw.Alignment.centerLeft,
+                      1: pw.Alignment.center,
+                      2: pw.Alignment.centerRight,
+                    },
             ),
             pw.SizedBox(height: 24),
 
@@ -716,12 +765,18 @@ class PdfGenerator {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text(
-                            'Sisa Tagihan:',
-                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                            sisaTagihan >= 0 ? 'Sisa Tagihan:' : 'Lebih Bayar:',
+                            style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              color: sisaTagihan < 0 ? PdfColors.green800 : PdfColors.black,
+                            ),
                           ),
                           pw.Text(
-                            'Rp ${ThousandSeparatorFormatter.format(sisaTagihan > 0 ? sisaTagihan : 0)}',
-                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                            'Rp ${ThousandSeparatorFormatter.format(sisaTagihan.abs())}',
+                            style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold,
+                              color: sisaTagihan < 0 ? PdfColors.green800 : PdfColors.black,
+                            ),
                           ),
                         ],
                       ),
@@ -819,6 +874,9 @@ class PdfGenerator {
 
               for (var d in items) {
                 pw.Widget itemTextWidget;
+                String qtyText = d.satuan?.isNotEmpty == true
+                    ? ' (${d.kuantitas} ${d.satuan})'
+                    : ' (${d.kuantitas})';
                 if (d.isPaketParent) {
                   final pv = paketVendors.firstWhere(
                     (p) => p.id == d.paketVendorRefId,
@@ -832,7 +890,7 @@ class PdfGenerator {
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 12),
                     child: pw.Text(
-                      '• [Paket] ${pv.namaPaketVendor}',
+                      '- [Paket] ${pv.namaPaketVendor}$qtyText',
                       style: const pw.TextStyle(fontSize: 8),
                     ),
                   );
@@ -850,7 +908,7 @@ class PdfGenerator {
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 24),
                     child: pw.Text(
-                      '• ${item.namaItem}',
+                      '- ${item.namaItem}$qtyText',
                       style: const pw.TextStyle(fontSize: 8),
                     ),
                   );
@@ -868,12 +926,36 @@ class PdfGenerator {
                   itemTextWidget = pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 12),
                     child: pw.Text(
-                      '• ${item.namaItem}',
+                      '- ${item.namaItem}$qtyText',
                       style: const pw.TextStyle(fontSize: 8),
                     ),
                   );
                 }
-                currentVendorWidgets.add(itemTextWidget);
+
+                pw.Widget finalItemWidget = itemTextWidget;
+                if (d.catatanItem != null && d.catatanItem!.isNotEmpty) {
+                  final double leftPadding =
+                      d.paketVendorRefId != null && !d.isPaketParent ? 24 : 12;
+                  finalItemWidget = pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      itemTextWidget,
+                      pw.Padding(
+                        padding: pw.EdgeInsets.only(left: leftPadding),
+                        child: pw.Text(
+                          d.catatanItem!,
+                          style: pw.TextStyle(
+                            fontSize: 7,
+                            fontStyle: pw.FontStyle.italic,
+                            color: PdfColors.grey600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                currentVendorWidgets.add(finalItemWidget);
                 currentVendorWidgets.add(pw.SizedBox(height: 2));
               }
 
@@ -885,16 +967,22 @@ class PdfGenerator {
               );
             }
 
-            for (int i = 0; i < vendorBlocks.length; i += 2) {
+            for (int i = 0; i < vendorBlocks.length; i += 3) {
               page2Widgets.add(
                 pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Expanded(child: vendorBlocks[i]),
-                    pw.SizedBox(width: 16),
+                    pw.SizedBox(width: 8),
                     pw.Expanded(
                       child: i + 1 < vendorBlocks.length
                           ? vendorBlocks[i + 1]
+                          : pw.SizedBox(),
+                    ),
+                    pw.SizedBox(width: 8),
+                    pw.Expanded(
+                      child: i + 2 < vendorBlocks.length
+                          ? vendorBlocks[i + 2]
                           : pw.SizedBox(),
                     ),
                   ],

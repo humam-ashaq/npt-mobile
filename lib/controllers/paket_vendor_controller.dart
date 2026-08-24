@@ -79,9 +79,10 @@ class PaketVendorController extends GetxController {
     paketVendorList.value = list.map((m) => PaketVendorModel.fromMap(m)).toList();
   }
 
-  Future<void> addPaketVendor(PaketVendorModel paket) async {
-    await DbHelper.instance.insertPaketVendor(paket.toMap());
+  Future<int> addPaketVendor(PaketVendorModel paket) async {
+    final id = await DbHelper.instance.insertPaketVendor(paket.toMap());
     await loadPaketVendorList();
+    return id;
   }
 
   Future<void> updatePaketVendor(PaketVendorModel paket) async {
@@ -105,10 +106,16 @@ class PaketVendorController extends GetxController {
     currentPaketVendorItems.value = list;
   }
 
-  Future<void> addItemToPaketVendor(int paketVendorId, int itemId) async {
+  Future<void> addItemToPaketVendor(int paketVendorId, int itemId, {int kuantitas = 1, String? satuan}) async {
     try {
-      final detail = PaketVendorDetailModel(paketVendorId: paketVendorId, itemId: itemId);
+      final detail = PaketVendorDetailModel(
+        paketVendorId: paketVendorId, 
+        itemId: itemId,
+        kuantitas: kuantitas,
+        satuan: satuan,
+      );
       await DbHelper.instance.insertPaketVendorDetail(detail.toMap());
+      await recalculatePackagePrices(paketVendorId);
       await loadPaketVendorItems(paketVendorId);
     } on DatabaseException catch (e) {
       if (e.isUniqueConstraintError()) {
@@ -123,6 +130,38 @@ class PaketVendorController extends GetxController {
 
   Future<void> removeItemFromPaketVendor(int detailId, int paketVendorId) async {
     await DbHelper.instance.deletePaketVendorDetail(detailId);
+    await recalculatePackagePrices(paketVendorId);
     await loadPaketVendorItems(paketVendorId);
+  }
+
+  Future<void> recalculatePackagePrices(int paketVendorId) async {
+    final list = await DbHelper.instance.getPaketVendorItemsJoined(paketVendorId);
+    int totalBeli = list.fold(0, (sum, item) => sum + ((item['harga_collab'] as int) * (item['kuantitas'] as int)));
+    int totalJual = list.fold(0, (sum, item) => sum + ((item['harga_publish'] as int) * (item['kuantitas'] as int)));
+
+    final paketList = await DbHelper.instance.getPaketVendorList();
+    final pMap = paketList.firstWhereOrNull((p) => p['id'] == paketVendorId);
+    if (pMap != null) {
+      final paket = PaketVendorModel.fromMap(pMap);
+      final updatedPaket = PaketVendorModel(
+        id: paket.id,
+        vendorId: paket.vendorId,
+        namaPaketVendor: paket.namaPaketVendor,
+        hargaCollab: totalBeli,
+        hargaPublish: totalJual,
+      );
+      await DbHelper.instance.updatePaketVendor(updatedPaket.toMap());
+      await loadPaketVendorList();
+    }
+  }
+
+  Future<void> updateItemInPaketVendor(int detailId, int kuantitas, String? satuan, int paketVendorId) async {
+    try {
+      await DbHelper.instance.updatePaketVendorDetail(detailId, kuantitas, satuan);
+      await recalculatePackagePrices(paketVendorId);
+      await loadPaketVendorItems(paketVendorId);
+    } catch (e) {
+      Get.snackbar('Error', 'Terjadi kesalahan: $e');
+    }
   }
 }

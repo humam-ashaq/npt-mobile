@@ -141,7 +141,16 @@ class AcaraController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    loadAcaraList();
+    syncLegacyPrices();
+  }
+
+  Future<void> syncLegacyPrices() async {
+    final list = await DbHelper.instance.getAcaraListWithKlien();
+    for (var map in list) {
+      final id = map['id'] as int;
+      await _recalculateAll(id);
+    }
+    await loadAcaraList();
   }
 
   Future<void> loadAcaraList() async {
@@ -210,8 +219,8 @@ class AcaraController extends GetxController {
     final items = currentDetailItems;
     if (acara == null) return;
 
-    int col = items.fold(0, (sum, item) => sum + item.hargaCollab);
-    int pub = items.fold(0, (sum, item) => sum + item.hargaPublish);
+    int col = items.fold(0, (sum, item) => sum + (item.hargaCollab * item.kuantitas));
+    int pub = items.fold(0, (sum, item) => sum + (item.hargaPublish * item.kuantitas));
     
     totalCollab.value = col;
     totalPublish.value = pub;
@@ -226,7 +235,7 @@ class AcaraController extends GetxController {
     diskonBerkahNPT.value = pub - hargaJualDeal.value;
   }
 
-  Future<void> addItemToAcara(int acaraId, int itemId, int hargaCollab, int hargaPublish) async {
+  Future<void> addItemToAcara(int acaraId, int itemId, int hargaCollab, int hargaPublish, {int kuantitas = 1, String? satuan, String? catatanItem}) async {
     try {
       final detail = AcaraDetailItemModel(
         acaraId: acaraId, 
@@ -234,6 +243,9 @@ class AcaraController extends GetxController {
         hargaDeal: hargaPublish,
         hargaCollab: hargaCollab,
         hargaPublish: hargaPublish,
+        kuantitas: kuantitas,
+        satuan: satuan,
+        catatanItem: catatanItem,
       );
       await DbHelper.instance.insertAcaraDetailItem(detail);
       await _recalculateAll(acaraId);
@@ -277,6 +289,8 @@ class AcaraController extends GetxController {
         hargaDeal: 0,
         hargaCollab: 0,
         hargaPublish: 0,
+        kuantitas: d['kuantitas'] ?? 1,
+        satuan: d['satuan'],
         paketVendorRefId: paketVendorId,
         isPaketParent: false,
       );
@@ -349,7 +363,7 @@ class AcaraController extends GetxController {
     if (acara == null) return;
     
     final items = await DbHelper.instance.getAcaraDetailItems(acaraId);
-    int col = items.fold(0, (sum, item) => sum + item.hargaCollab);
+    int col = items.fold(0, (sum, item) => sum + (item.hargaCollab * item.kuantitas));
     int margin = acara.marginWo ?? 0;
     int calculatedTotal;
     

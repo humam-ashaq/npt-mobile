@@ -7,6 +7,9 @@ class AcaraDetailItemModel {
   final int hargaPublish;
   final int? paketVendorRefId;
   final bool isPaketParent;
+  final int kuantitas;
+  final String? satuan;
+  final String? catatanItem;
 
   AcaraDetailItemModel({
     this.id,
@@ -17,6 +20,9 @@ class AcaraDetailItemModel {
     required this.hargaPublish,
     this.paketVendorRefId,
     this.isPaketParent = false,
+    this.kuantitas = 1,
+    this.satuan,
+    this.catatanItem,
   });
 
   factory AcaraDetailItemModel.fromMap(Map<String, dynamic> map) {
@@ -29,6 +35,9 @@ class AcaraDetailItemModel {
       hargaPublish: map['harga_publish'] as int,
       paketVendorRefId: map['paket_vendor_ref_id'] as int?,
       isPaketParent: (map['is_paket_parent'] as int? ?? 0) == 1,
+      kuantitas: map['kuantitas'] as int? ?? 1,
+      satuan: map['satuan'] as String?,
+      catatanItem: map['catatan_item'] as String?,
     );
   }
 
@@ -42,11 +51,14 @@ class AcaraDetailItemModel {
       'harga_publish': hargaPublish,
       'paket_vendor_ref_id': paketVendorRefId,
       'is_paket_parent': isPaketParent ? 1 : 0,
+      'kuantitas': kuantitas,
+      'satuan': satuan,
+      'catatan_item': catatanItem,
     };
   }
 
   @override
   String toString() {
-    return 'AcaraDetailItemModel(id: $id, acaraId: $acaraId, itemId: $itemId, hargaDeal: $hargaDeal, hargaCollab: $hargaCollab, hargaPublish: $hargaPublish, paketVendorRefId: $paketVendorRefId, isPaketParent: $isPaketParent)';
+    return 'AcaraDetailItemModel(id: $id, acaraId: $acaraId, itemId: $itemId, hargaDeal: $hargaDeal, hargaCollab: $hargaCollab, hargaPublish: $hargaPublish, paketVendorRefId: $paketVendorRefId, isPaketParent: $isPaketParent, kuantitas: $kuantitas, satuan: $satuan, catatanItem: $catatanItem)';
   }
 }

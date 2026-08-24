@@ -26,7 +26,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 9, 
+      version: 11,
 
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
@@ -45,7 +45,7 @@ class DbHelper {
       await db.execute('DROP TABLE IF EXISTS buku_tamu');
       await db.execute('DROP TABLE IF EXISTS acara_invoice');
       await db.execute('DROP TABLE IF EXISTS master_paket');
-      
+
       // Drop any potentially partially created tables from v2 just in case
       await db.execute('DROP TABLE IF EXISTS riwayat_termin');
       await db.execute('DROP TABLE IF EXISTS acara_detail_item');
@@ -78,24 +78,46 @@ class DbHelper {
       ''');
     }
     if (oldVersion < 4) {
-      try { await db.execute('ALTER TABLE master_klien ADD COLUMN alamat TEXT'); } catch (_) {}
-      try { await db.execute('ALTER TABLE acara ADD COLUMN tempat_acara TEXT'); } catch (_) {}
-      try { await db.execute('ALTER TABLE acara ADD COLUMN master_paket_id INTEGER'); } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE master_klien ADD COLUMN alamat TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE acara ADD COLUMN tempat_acara TEXT');
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE acara ADD COLUMN master_paket_id INTEGER',
+        );
+      } catch (_) {}
     }
     if (oldVersion < 5) {
-      try { 
-        await db.execute('ALTER TABLE master_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0'); 
-        await db.execute('ALTER TABLE master_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0'); 
-        await db.execute('UPDATE master_item SET harga_collab = harga_dasar, harga_publish = harga_dasar'); 
+      try {
+        await db.execute(
+          'ALTER TABLE master_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE master_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'UPDATE master_item SET harga_collab = harga_dasar, harga_publish = harga_dasar',
+        );
       } catch (_) {}
-      try { 
-        await db.execute('ALTER TABLE acara_detail_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0'); 
-        await db.execute('ALTER TABLE acara_detail_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0'); 
-        await db.execute('UPDATE acara_detail_item SET harga_collab = harga_deal, harga_publish = harga_deal'); 
+      try {
+        await db.execute(
+          'ALTER TABLE acara_detail_item ADD COLUMN harga_collab INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE acara_detail_item ADD COLUMN harga_publish INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'UPDATE acara_detail_item SET harga_collab = harga_deal, harga_publish = harga_deal',
+        );
       } catch (_) {}
-      try { 
-        await db.execute('ALTER TABLE acara ADD COLUMN margin_wo INTEGER'); 
-        await db.execute('ALTER TABLE acara ADD COLUMN tipe_margin TEXT DEFAULT "nominal"'); 
+      try {
+        await db.execute('ALTER TABLE acara ADD COLUMN margin_wo INTEGER');
+        await db.execute(
+          'ALTER TABLE acara ADD COLUMN tipe_margin TEXT DEFAULT "nominal"',
+        );
       } catch (_) {}
     }
     if (oldVersion < 6) {
@@ -136,20 +158,47 @@ class DbHelper {
           FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE
         )
       ''');
-      
+
       // Copy old data
       await db.execute('''
         INSERT INTO acara_detail_item_v6 (id, acara_id, item_id, harga_deal, harga_collab, harga_publish)
         SELECT id, acara_id, item_id, harga_deal, harga_collab, harga_publish FROM acara_detail_item
       ''');
-      
+
       // Drop old and rename
       await db.execute('DROP TABLE acara_detail_item');
-      await db.execute('ALTER TABLE acara_detail_item_v6 RENAME TO acara_detail_item');
+      await db.execute(
+        'ALTER TABLE acara_detail_item_v6 RENAME TO acara_detail_item',
+      );
     }
     if (oldVersion < 9) {
       try {
-        await db.execute('ALTER TABLE pengaturan_wo ADD COLUMN kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal."');
+        await db.execute(
+          'ALTER TABLE pengaturan_wo ADD COLUMN kalimat_terimakasih TEXT DEFAULT "Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal."',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 10) {
+      try {
+        await db.execute(
+          'ALTER TABLE acara_detail_item ADD COLUMN kuantitas INTEGER NOT NULL DEFAULT 1',
+        );
+        await db.execute(
+          'ALTER TABLE acara_detail_item ADD COLUMN satuan TEXT',
+        );
+        await db.execute(
+          'ALTER TABLE acara_detail_item ADD COLUMN catatan_item TEXT',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 11) {
+      try {
+        await db.execute(
+          'ALTER TABLE paket_vendor_detail ADD COLUMN kuantitas INTEGER NOT NULL DEFAULT 1',
+        );
+        await db.execute(
+          'ALTER TABLE paket_vendor_detail ADD COLUMN satuan TEXT',
+        );
       } catch (_) {}
     }
     if (oldVersion < 8) {
@@ -247,6 +296,9 @@ class DbHelper {
         harga_publish INTEGER NOT NULL DEFAULT 0,
         paket_vendor_ref_id INTEGER,
         is_paket_parent INTEGER NOT NULL DEFAULT 0,
+        kuantitas INTEGER NOT NULL DEFAULT 1,
+        satuan TEXT,
+        catatan_item TEXT,
         FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE
       )
     ''');
@@ -277,17 +329,17 @@ class DbHelper {
     await db.insert('master_klien', {
       'nama_pria': 'Romeo',
       'nama_wanita': 'Juliet',
-      'kontak': '08123456789'
+      'kontak': '08123456789',
     });
 
     // Vendor
     int vendorCateringId = await db.insert('master_vendor', {
       'nama_vendor': 'Berkah Catering',
-      'kategori': 'Catering'
+      'kategori': 'Catering',
     });
     int vendorDekorId = await db.insert('master_vendor', {
       'nama_vendor': 'Indah Dekorasi',
-      'kategori': 'Dekorasi'
+      'kategori': 'Dekorasi',
     });
 
     // Item
@@ -296,14 +348,14 @@ class DbHelper {
       'nama_item': 'Paket Buffet 500 Pax',
       'harga_dasar': 25000000,
       'harga_collab': 25000000,
-      'harga_publish': 25000000
+      'harga_publish': 25000000,
     });
     await db.insert('master_item', {
       'vendor_id': vendorDekorId,
       'nama_item': 'Dekorasi Pelaminan Adat Jawa',
       'harga_dasar': 15000000,
       'harga_collab': 15000000,
-      'harga_publish': 15000000
+      'harga_publish': 15000000,
     });
 
     // Create v3 tables for fresh install
@@ -354,6 +406,8 @@ class DbHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         paket_vendor_id INTEGER NOT NULL,
         item_id INTEGER NOT NULL,
+        kuantitas INTEGER NOT NULL DEFAULT 1,
+        satuan TEXT,
         FOREIGN KEY (paket_vendor_id) REFERENCES master_paket_vendor (id) ON DELETE CASCADE,
         FOREIGN KEY (item_id) REFERENCES master_item (id) ON DELETE RESTRICT,
         UNIQUE(paket_vendor_id, item_id)
@@ -377,7 +431,8 @@ class DbHelper {
       'bank_account_number': '',
       'bank_account_name': '',
       'syarat_ketentuan': '',
-      'kalimat_terimakasih': 'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
+      'kalimat_terimakasih':
+          'Terima kasih telah mempercayakan momen bahagia Anda bersama Nikahan Project Tegal.',
     });
   }
 
@@ -395,7 +450,12 @@ class DbHelper {
 
   Future<int> updateKlien(KlienModel klien) async {
     Database db = await instance.database;
-    return await db.update('master_klien', klien.toMap(), where: 'id = ?', whereArgs: [klien.id]);
+    return await db.update(
+      'master_klien',
+      klien.toMap(),
+      where: 'id = ?',
+      whereArgs: [klien.id],
+    );
   }
 
   Future<int> deleteKlien(int id) async {
@@ -417,7 +477,12 @@ class DbHelper {
 
   Future<int> updateVendor(VendorModel vendor) async {
     Database db = await instance.database;
-    return await db.update('master_vendor', vendor.toMap(), where: 'id = ?', whereArgs: [vendor.id]);
+    return await db.update(
+      'master_vendor',
+      vendor.toMap(),
+      where: 'id = ?',
+      whereArgs: [vendor.id],
+    );
   }
 
   Future<int> deleteVendor(int id) async {
@@ -439,7 +504,12 @@ class DbHelper {
 
   Future<int> updatePaket(PaketModel paket) async {
     Database db = await instance.database;
-    return await db.update('master_paket', paket.toMap(), where: 'id = ?', whereArgs: [paket.id]);
+    return await db.update(
+      'master_paket',
+      paket.toMap(),
+      where: 'id = ?',
+      whereArgs: [paket.id],
+    );
   }
 
   Future<int> deletePaket(int id) async {
@@ -455,13 +525,24 @@ class DbHelper {
 
   Future<List<PaketDetailItemModel>> getPaketDetailItems(int paketId) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('paket_detail_item', where: 'paket_id = ?', whereArgs: [paketId]);
-    return List.generate(maps.length, (i) => PaketDetailItemModel.fromMap(maps[i]));
+    final List<Map<String, dynamic>> maps = await db.query(
+      'paket_detail_item',
+      where: 'paket_id = ?',
+      whereArgs: [paketId],
+    );
+    return List.generate(
+      maps.length,
+      (i) => PaketDetailItemModel.fromMap(maps[i]),
+    );
   }
 
   Future<int> deletePaketDetailItem(int id) async {
     Database db = await instance.database;
-    return await db.delete('paket_detail_item', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'paket_detail_item',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<List<Map<String, dynamic>>> getPaketItemsJoined(int paketId) async {
@@ -490,7 +571,11 @@ class DbHelper {
 
   Future<int> deletePaketDetailPaketVendor(int id) async {
     Database db = await instance.database;
-    return await db.delete('paket_detail_paket_vendor', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'paket_detail_paket_vendor',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<List<Map<String, dynamic>>> getPaketVendorJoined(int paketId) async {
@@ -519,7 +604,11 @@ class DbHelper {
 
   Future<ItemModel?> getItemById(int id) async {
     Database db = await instance.database;
-    final maps = await db.query('master_item', where: 'id = ?', whereArgs: [id]);
+    final maps = await db.query(
+      'master_item',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     if (maps.isNotEmpty) return ItemModel.fromMap(maps.first);
     return null;
   }
@@ -529,16 +618,25 @@ class DbHelper {
     final List<Map<String, dynamic>> maps = await db.query('master_item');
     return List.generate(maps.length, (i) => ItemModel.fromMap(maps[i]));
   }
-  
+
   Future<List<ItemModel>> getItemsByVendor(int vendorId) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('master_item', where: 'vendor_id = ?', whereArgs: [vendorId]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'master_item',
+      where: 'vendor_id = ?',
+      whereArgs: [vendorId],
+    );
     return List.generate(maps.length, (i) => ItemModel.fromMap(maps[i]));
   }
 
   Future<int> updateItem(ItemModel item) async {
     Database db = await instance.database;
-    return await db.update('master_item', item.toMap(), where: 'id = ?', whereArgs: [item.id]);
+    return await db.update(
+      'master_item',
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
   }
 
   Future<int> deleteItem(int id) async {
@@ -561,17 +659,26 @@ class DbHelper {
     ''';
     return await db.rawQuery(query);
   }
-  
+
   Future<AcaraModel?> getAcaraById(int id) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('acara', where: 'id = ?', whereArgs: [id]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'acara',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     if (maps.isNotEmpty) return AcaraModel.fromMap(maps.first);
     return null;
   }
 
   Future<int> updateAcara(AcaraModel acara) async {
     Database db = await instance.database;
-    return await db.update('acara', acara.toMap(), where: 'id = ?', whereArgs: [acara.id]);
+    return await db.update(
+      'acara',
+      acara.toMap(),
+      where: 'id = ?',
+      whereArgs: [acara.id],
+    );
   }
 
   Future<int> deleteAcara(int id) async {
@@ -587,18 +694,34 @@ class DbHelper {
 
   Future<List<AcaraDetailItemModel>> getAcaraDetailItems(int acaraId) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('acara_detail_item', where: 'acara_id = ?', whereArgs: [acaraId]);
-    return List.generate(maps.length, (i) => AcaraDetailItemModel.fromMap(maps[i]));
+    final List<Map<String, dynamic>> maps = await db.query(
+      'acara_detail_item',
+      where: 'acara_id = ?',
+      whereArgs: [acaraId],
+    );
+    return List.generate(
+      maps.length,
+      (i) => AcaraDetailItemModel.fromMap(maps[i]),
+    );
   }
 
   Future<int> deleteAcaraDetailItem(int id) async {
     Database db = await instance.database;
-    return await db.delete('acara_detail_item', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'acara_detail_item',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<int> updateAcaraDetailItem(AcaraDetailItemModel detail) async {
     Database db = await instance.database;
-    return await db.update('acara_detail_item', detail.toMap(), where: 'id = ?', whereArgs: [detail.id]);
+    return await db.update(
+      'acara_detail_item',
+      detail.toMap(),
+      where: 'id = ?',
+      whereArgs: [detail.id],
+    );
   }
 
   // --- CRUD riwayat_termin ---
@@ -609,13 +732,20 @@ class DbHelper {
 
   Future<List<TerminModel>> getTerminList(int acaraId) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('riwayat_termin', where: 'acara_id = ?', whereArgs: [acaraId]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'riwayat_termin',
+      where: 'acara_id = ?',
+      whereArgs: [acaraId],
+    );
     return List.generate(maps.length, (i) => TerminModel.fromMap(maps[i]));
   }
-  
+
   Future<int> getTotalDibayar(int acaraId) async {
     Database db = await instance.database;
-    var result = await db.rawQuery('SELECT SUM(nominal) FROM riwayat_termin WHERE acara_id = ?', [acaraId]);
+    var result = await db.rawQuery(
+      'SELECT SUM(nominal) FROM riwayat_termin WHERE acara_id = ?',
+      [acaraId],
+    );
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
@@ -632,23 +762,32 @@ class DbHelper {
 
   Future<List<TamuModel>> getTamuByAcaraId(int acaraId) async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('buku_tamu', where: 'acara_id = ?', whereArgs: [acaraId]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'buku_tamu',
+      where: 'acara_id = ?',
+      whereArgs: [acaraId],
+    );
     return List.generate(maps.length, (i) => TamuModel.fromMap(maps[i]));
   }
-  
+
   Future<List<TamuModel>> searchTamu(int acaraId, String query) async {
     Database db = await instance.database;
     final List<Map<String, dynamic>> maps = await db.query(
-      'buku_tamu', 
-      where: 'acara_id = ? AND nama_tamu LIKE ?', 
-      whereArgs: [acaraId, '%$query%']
+      'buku_tamu',
+      where: 'acara_id = ? AND nama_tamu LIKE ?',
+      whereArgs: [acaraId, '%$query%'],
     );
     return List.generate(maps.length, (i) => TamuModel.fromMap(maps[i]));
   }
 
   Future<int> updateTamu(TamuModel tamu) async {
     Database db = await instance.database;
-    return await db.update('buku_tamu', tamu.toMap(), where: 'id = ?', whereArgs: [tamu.id]);
+    return await db.update(
+      'buku_tamu',
+      tamu.toMap(),
+      where: 'id = ?',
+      whereArgs: [tamu.id],
+    );
   }
 
   Future<int> deleteTamu(int id) async {
@@ -667,19 +806,34 @@ class DbHelper {
     return await db.query('master_paket_vendor');
   }
 
-  Future<List<Map<String, dynamic>>> getPaketVendorsByVendor(int vendorId) async {
+  Future<List<Map<String, dynamic>>> getPaketVendorsByVendor(
+    int vendorId,
+  ) async {
     Database db = await instance.database;
-    return await db.query('master_paket_vendor', where: 'vendor_id = ?', whereArgs: [vendorId]);
+    return await db.query(
+      'master_paket_vendor',
+      where: 'vendor_id = ?',
+      whereArgs: [vendorId],
+    );
   }
 
   Future<int> updatePaketVendor(Map<String, dynamic> paket) async {
     Database db = await instance.database;
-    return await db.update('master_paket_vendor', paket, where: 'id = ?', whereArgs: [paket['id']]);
+    return await db.update(
+      'master_paket_vendor',
+      paket,
+      where: 'id = ?',
+      whereArgs: [paket['id']],
+    );
   }
 
   Future<int> deletePaketVendor(int id) async {
     Database db = await instance.database;
-    return await db.delete('master_paket_vendor', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'master_paket_vendor',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   // --- CRUD paket_vendor_detail ---
@@ -688,15 +842,23 @@ class DbHelper {
     return await db.insert('paket_vendor_detail', detail);
   }
 
-  Future<List<Map<String, dynamic>>> getPaketVendorDetails(int paketVendorId) async {
+  Future<List<Map<String, dynamic>>> getPaketVendorDetails(
+    int paketVendorId,
+  ) async {
     Database db = await instance.database;
-    return await db.query('paket_vendor_detail', where: 'paket_vendor_id = ?', whereArgs: [paketVendorId]);
+    return await db.query(
+      'paket_vendor_detail',
+      where: 'paket_vendor_id = ?',
+      whereArgs: [paketVendorId],
+    );
   }
 
-  Future<List<Map<String, dynamic>>> getPaketVendorItemsJoined(int paketVendorId) async {
+  Future<List<Map<String, dynamic>>> getPaketVendorItemsJoined(
+    int paketVendorId,
+  ) async {
     Database db = await instance.database;
     final String query = '''
-      SELECT pvd.id as detail_id, pvd.item_id, i.nama_item, i.harga_dasar, i.harga_collab, i.harga_publish, i.vendor_id
+      SELECT pvd.id as detail_id, pvd.item_id, pvd.kuantitas, pvd.satuan, i.nama_item, i.harga_dasar, i.harga_collab, i.harga_publish, i.vendor_id
       FROM paket_vendor_detail pvd
       JOIN master_item i ON pvd.item_id = i.id
       WHERE pvd.paket_vendor_id = ?
@@ -706,20 +868,47 @@ class DbHelper {
 
   Future<int> deletePaketVendorDetail(int id) async {
     Database db = await instance.database;
-    return await db.delete('paket_vendor_detail', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'paket_vendor_detail',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<int> updatePaketVendorDetail(
+    int id,
+    int kuantitas,
+    String? satuan,
+  ) async {
+    Database db = await instance.database;
+    return await db.update(
+      'paket_vendor_detail',
+      {'kuantitas': kuantitas, 'satuan': satuan},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   // --- CRUD pengaturan_wo ---
   Future<Map<String, dynamic>?> getPengaturanWo() async {
     Database db = await instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('pengaturan_wo', where: 'id = ?', whereArgs: [1]);
+    final List<Map<String, dynamic>> maps = await db.query(
+      'pengaturan_wo',
+      where: 'id = ?',
+      whereArgs: [1],
+    );
     if (maps.isNotEmpty) return maps.first;
     return null;
   }
 
   Future<int> updatePengaturanWo(Map<String, dynamic> data) async {
     Database db = await instance.database;
-    return await db.update('pengaturan_wo', data, where: 'id = ?', whereArgs: [1]);
+    return await db.update(
+      'pengaturan_wo',
+      data,
+      where: 'id = ?',
+      whereArgs: [1],
+    );
   }
 
   // --- SEEDER ---
@@ -728,65 +917,252 @@ class DbHelper {
 
     await db.transaction((txn) async {
       // 1. Vendors
-      int vCatering = await txn.insert('master_vendor', {'nama_vendor': 'Berkah Catering Tegal', 'kategori': 'Catering'});
-      int vMua = await txn.insert('master_vendor', {'nama_vendor': 'Sanggar Rias Ayu', 'kategori': 'MUA'});
-      int vDekor = await txn.insert('master_vendor', {'nama_vendor': 'Indah Decoration', 'kategori': 'Dekorasi'});
-      int vDokter = await txn.insert('master_vendor', {'nama_vendor': 'Lens Studio', 'kategori': 'Dokumentasi'});
-      int vEntertain = await txn.insert('master_vendor', {'nama_vendor': 'Harmony Entertainment', 'kategori': 'Entertainment'});
+      int vCatering = await txn.insert('master_vendor', {
+        'nama_vendor': 'Berkah Catering Tegal',
+        'kategori': 'Catering',
+      });
+      int vMua = await txn.insert('master_vendor', {
+        'nama_vendor': 'Sanggar Rias Ayu',
+        'kategori': 'MUA',
+      });
+      int vDekor = await txn.insert('master_vendor', {
+        'nama_vendor': 'Indah Decoration',
+        'kategori': 'Dekorasi',
+      });
+      int vDokter = await txn.insert('master_vendor', {
+        'nama_vendor': 'Lens Studio',
+        'kategori': 'Dokumentasi',
+      });
+      int vEntertain = await txn.insert('master_vendor', {
+        'nama_vendor': 'Harmony Entertainment',
+        'kategori': 'Entertainment',
+      });
 
       // 2. Items
-      int iCatering1 = await txn.insert('master_item', {'vendor_id': vCatering, 'nama_item': 'Paket Buffet 500 Pax', 'harga_dasar': 22000000, 'harga_collab': 22000000, 'harga_publish': 27500000});
-      int iCatering2 = await txn.insert('master_item', {'vendor_id': vCatering, 'nama_item': 'Paket Pondohan 300 Pax', 'harga_dasar': 15000000, 'harga_collab': 15000000, 'harga_publish': 18000000});
-      int iMua1 = await txn.insert('master_item', {'vendor_id': vMua, 'nama_item': 'Rias Pengantin Adat Jawa', 'harga_dasar': 5000000, 'harga_collab': 5000000, 'harga_publish': 7500000});
-      int iMua2 = await txn.insert('master_item', {'vendor_id': vMua, 'nama_item': 'Rias Pengantin Modern', 'harga_dasar': 4000000, 'harga_collab': 4000000, 'harga_publish': 6000000});
-      int iDekor1 = await txn.insert('master_item', {'vendor_id': vDekor, 'nama_item': 'Dekorasi Pelaminan Gold', 'harga_dasar': 12000000, 'harga_collab': 12000000, 'harga_publish': 16000000});
-      int iDekor2 = await txn.insert('master_item', {'vendor_id': vDekor, 'nama_item': 'Dekorasi Tenda & Kursi', 'harga_dasar': 8000000, 'harga_collab': 8000000, 'harga_publish': 10000000});
-      int iDokter1 = await txn.insert('master_item', {'vendor_id': vDokter, 'nama_item': 'Foto + Video Full Day', 'harga_dasar': 7000000, 'harga_collab': 7000000, 'harga_publish': 9500000});
-      int iEntertain1 = await txn.insert('master_item', {'vendor_id': vEntertain, 'nama_item': 'Sound System + MC', 'harga_dasar': 5000000, 'harga_collab': 5000000, 'harga_publish': 7000000});
+      int iCatering1 = await txn.insert('master_item', {
+        'vendor_id': vCatering,
+        'nama_item': 'Paket Buffet 500 Pax',
+        'harga_dasar': 22000000,
+        'harga_collab': 22000000,
+        'harga_publish': 27500000,
+      });
+      int iCatering2 = await txn.insert('master_item', {
+        'vendor_id': vCatering,
+        'nama_item': 'Paket Pondohan 300 Pax',
+        'harga_dasar': 15000000,
+        'harga_collab': 15000000,
+        'harga_publish': 18000000,
+      });
+      int iMua1 = await txn.insert('master_item', {
+        'vendor_id': vMua,
+        'nama_item': 'Rias Pengantin Adat Jawa',
+        'harga_dasar': 5000000,
+        'harga_collab': 5000000,
+        'harga_publish': 7500000,
+      });
+      int iMua2 = await txn.insert('master_item', {
+        'vendor_id': vMua,
+        'nama_item': 'Rias Pengantin Modern',
+        'harga_dasar': 4000000,
+        'harga_collab': 4000000,
+        'harga_publish': 6000000,
+      });
+      int iDekor1 = await txn.insert('master_item', {
+        'vendor_id': vDekor,
+        'nama_item': 'Dekorasi Pelaminan Gold',
+        'harga_dasar': 12000000,
+        'harga_collab': 12000000,
+        'harga_publish': 16000000,
+      });
+      int iDekor2 = await txn.insert('master_item', {
+        'vendor_id': vDekor,
+        'nama_item': 'Dekorasi Tenda & Kursi',
+        'harga_dasar': 8000000,
+        'harga_collab': 8000000,
+        'harga_publish': 10000000,
+      });
+      int iDokter1 = await txn.insert('master_item', {
+        'vendor_id': vDokter,
+        'nama_item': 'Foto + Video Full Day',
+        'harga_dasar': 7000000,
+        'harga_collab': 7000000,
+        'harga_publish': 9500000,
+      });
+      int iEntertain1 = await txn.insert('master_item', {
+        'vendor_id': vEntertain,
+        'nama_item': 'Sound System + MC',
+        'harga_dasar': 5000000,
+        'harga_collab': 5000000,
+        'harga_publish': 7000000,
+      });
 
       // 3. Klien
-      int k1 = await txn.insert('master_klien', {'nama_pria': 'Ade Firmansyah', 'nama_wanita': 'Maulidya Zahra', 'kontak': '081234567890', 'alamat': 'Jl. Kapten Sudibyo No. 12, Tegal'});
-      int k2 = await txn.insert('master_klien', {'nama_pria': 'Rizky Pratama', 'nama_wanita': 'Siti Nurhaliza', 'kontak': '085298765432', 'alamat': 'Jl. Gajah Mada No. 45, Slawi'});
-      int k3 = await txn.insert('master_klien', {'nama_pria': 'Budi Santoso', 'nama_wanita': 'Sita Ramadhani', 'kontak': '087712345678', 'alamat': 'Jl. Ahmad Yani No. 78, Brebes'});
+      int k1 = await txn.insert('master_klien', {
+        'nama_pria': 'Ade Firmansyah',
+        'nama_wanita': 'Maulidya Zahra',
+        'kontak': '081234567890',
+        'alamat': 'Jl. Kapten Sudibyo No. 12, Tegal',
+      });
+      int k2 = await txn.insert('master_klien', {
+        'nama_pria': 'Rizky Pratama',
+        'nama_wanita': 'Siti Nurhaliza',
+        'kontak': '085298765432',
+        'alamat': 'Jl. Gajah Mada No. 45, Slawi',
+      });
+      int k3 = await txn.insert('master_klien', {
+        'nama_pria': 'Budi Santoso',
+        'nama_wanita': 'Sita Ramadhani',
+        'kontak': '087712345678',
+        'alamat': 'Jl. Ahmad Yani No. 78, Brebes',
+      });
 
       // 4. Acara
-      int a1 = await txn.insert('acara', {'klien_id': k1, 'tanggal_acara': '2026-09-20', 'waktu_acara': '07.00-14.00 WIB', 'tempat_acara': 'Gedung Serbaguna Tegal', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 10, 'tipe_margin': 'persentase'});
-      int a2 = await txn.insert('acara', {'klien_id': k2, 'tanggal_acara': '2026-10-15', 'waktu_acara': '10.00-17.00 WIB', 'tempat_acara': 'Pendopo Kabupaten Slawi', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 5000000, 'tipe_margin': 'nominal'});
-      int a3 = await txn.insert('acara', {'klien_id': k3, 'tanggal_acara': '2026-11-08', 'waktu_acara': '15.00-21.00 WIB', 'tempat_acara': 'Hotel Grand Dian Brebes', 'total_biaya': 0, 'status_lunas': 0, 'margin_wo': 15, 'tipe_margin': 'persentase'});
+      int a1 = await txn.insert('acara', {
+        'klien_id': k1,
+        'tanggal_acara': '2026-09-20',
+        'waktu_acara': '07.00-14.00 WIB',
+        'tempat_acara': 'Gedung Serbaguna Tegal',
+        'total_biaya': 0,
+        'status_lunas': 0,
+        'margin_wo': 10,
+        'tipe_margin': 'persentase',
+      });
+      int a2 = await txn.insert('acara', {
+        'klien_id': k2,
+        'tanggal_acara': '2026-10-15',
+        'waktu_acara': '10.00-17.00 WIB',
+        'tempat_acara': 'Pendopo Kabupaten Slawi',
+        'total_biaya': 0,
+        'status_lunas': 0,
+        'margin_wo': 5000000,
+        'tipe_margin': 'nominal',
+      });
+      int a3 = await txn.insert('acara', {
+        'klien_id': k3,
+        'tanggal_acara': '2026-11-08',
+        'waktu_acara': '15.00-21.00 WIB',
+        'tempat_acara': 'Hotel Grand Dian Brebes',
+        'total_biaya': 0,
+        'status_lunas': 0,
+        'margin_wo': 15,
+        'tipe_margin': 'persentase',
+      });
 
       // 5. Acara Detail Items
       // Acara 1
-      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iCatering1, 'harga_deal': 27500000, 'harga_collab': 22000000, 'harga_publish': 27500000});
-      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iMua1, 'harga_deal': 7500000, 'harga_collab': 5000000, 'harga_publish': 7500000});
-      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iDekor1, 'harga_deal': 16000000, 'harga_collab': 12000000, 'harga_publish': 16000000});
-      await txn.insert('acara_detail_item', {'acara_id': a1, 'item_id': iDokter1, 'harga_deal': 9500000, 'harga_collab': 7000000, 'harga_publish': 9500000});
+      await txn.insert('acara_detail_item', {
+        'acara_id': a1,
+        'item_id': iCatering1,
+        'harga_deal': 27500000,
+        'harga_collab': 22000000,
+        'harga_publish': 27500000,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a1,
+        'item_id': iMua1,
+        'harga_deal': 7500000,
+        'harga_collab': 5000000,
+        'harga_publish': 7500000,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a1,
+        'item_id': iDekor1,
+        'harga_deal': 16000000,
+        'harga_collab': 12000000,
+        'harga_publish': 16000000,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a1,
+        'item_id': iDokter1,
+        'harga_deal': 9500000,
+        'harga_collab': 7000000,
+        'harga_publish': 9500000,
+      });
 
       // Acara 2
-      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iCatering2, 'harga_deal': 18000000, 'harga_collab': 15000000, 'harga_publish': 18000000});
-      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iMua2, 'harga_deal': 6000000, 'harga_collab': 4000000, 'harga_publish': 6000000});
-      await txn.insert('acara_detail_item', {'acara_id': a2, 'item_id': iDekor2, 'harga_deal': 10000000, 'harga_collab': 8000000, 'harga_publish': 10000000});
+      await txn.insert('acara_detail_item', {
+        'acara_id': a2,
+        'item_id': iCatering2,
+        'harga_deal': 18000000,
+        'harga_collab': 15000000,
+        'harga_publish': 18000000,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a2,
+        'item_id': iMua2,
+        'harga_deal': 6000000,
+        'harga_collab': 4000000,
+        'harga_publish': 6000000,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a2,
+        'item_id': iDekor2,
+        'harga_deal': 10000000,
+        'harga_collab': 8000000,
+        'harga_publish': 10000000,
+      });
 
       // Acara 3
-      await txn.insert('acara_detail_item', {'acara_id': a3, 'item_id': iCatering1, 'harga_deal': 27500000, 'harga_collab': 22000000, 'harga_publish': 27500000});
-      await txn.insert('acara_detail_item', {'acara_id': a3, 'item_id': iEntertain1, 'harga_deal': 7000000, 'harga_collab': 5000000, 'harga_publish': 7000000});
+      await txn.insert('acara_detail_item', {
+        'acara_id': a3,
+        'item_id': iCatering1,
+        'harga_deal': 27500000,
+        'harga_collab': 22000000,
+        'harga_publish': 27500000,
+        'kuantitas': 1,
+      });
+      await txn.insert('acara_detail_item', {
+        'acara_id': a3,
+        'item_id': iEntertain1,
+        'harga_deal': 7000000,
+        'harga_collab': 5000000,
+        'harga_publish': 7000000,
+        'kuantitas': 1,
+      });
 
       // 6. Termin
       // Acara 1
-      await txn.insert('riwayat_termin', {'acara_id': a1, 'nominal': 10000000, 'tanggal_bayar': '2026-08-01T10:00:00.000', 'keterangan': 'DP Awal'});
+      await txn.insert('riwayat_termin', {
+        'acara_id': a1,
+        'nominal': 10000000,
+        'tanggal_bayar': '2026-08-01T10:00:00.000',
+        'keterangan': 'DP Awal',
+      });
       // Acara 2
-      await txn.insert('riwayat_termin', {'acara_id': a2, 'nominal': 15000000, 'tanggal_bayar': '2026-08-10T11:00:00.000', 'keterangan': 'DP Awal'});
-      await txn.insert('riwayat_termin', {'acara_id': a2, 'nominal': 5000000, 'tanggal_bayar': '2026-09-05T12:00:00.000', 'keterangan': 'Termin 2'});
+      await txn.insert('riwayat_termin', {
+        'acara_id': a2,
+        'nominal': 15000000,
+        'tanggal_bayar': '2026-08-10T11:00:00.000',
+        'keterangan': 'DP Awal',
+      });
+      await txn.insert('riwayat_termin', {
+        'acara_id': a2,
+        'nominal': 5000000,
+        'tanggal_bayar': '2026-09-05T12:00:00.000',
+        'keterangan': 'Termin 2',
+      });
 
       // 7. Pengaturan WO
-      final List<Map<String, dynamic>> maps = await txn.query('pengaturan_wo', where: 'id = ?', whereArgs: [1]);
+      final List<Map<String, dynamic>> maps = await txn.query(
+        'pengaturan_wo',
+        where: 'id = ?',
+        whereArgs: [1],
+      );
       if (maps.isNotEmpty) {
-        if (maps.first['bank_name'] == null || (maps.first['bank_name'] as String).isEmpty) {
-          await txn.update('pengaturan_wo', {
-            'bank_name': 'Bank BRI',
-            'bank_account_number': '179201013908500',
-            'bank_account_name': 'AQILATUN ZULFA',
-            'syarat_ketentuan': '1. DP minimal 30% dari total biaya.\n2. Pelunasan paling lambat H-7 sebelum hari H.\n3. Pembatalan sepihak akan dikenakan potongan 50% dari DP.'
-          }, where: 'id = ?', whereArgs: [1]);
+        if (maps.first['bank_name'] == null ||
+            (maps.first['bank_name'] as String).isEmpty) {
+          await txn.update(
+            'pengaturan_wo',
+            {
+              'bank_name': 'Bank BRI',
+              'bank_account_number': '179201013908500',
+              'bank_account_name': 'AQILATUN ZULFA',
+              'syarat_ketentuan':
+                  '1. DP minimal 30% dari total biaya.\n2. Pelunasan paling lambat H-7 sebelum hari H.\n3. Pembatalan sepihak akan dikenakan potongan 50% dari DP.',
+            },
+            where: 'id = ?',
+            whereArgs: [1],
+          );
         }
       }
     });

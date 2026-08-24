@@ -6,6 +6,7 @@ import '../../controllers/vendor_controller.dart';
 import '../../models/paket_vendor_model.dart';
 import '../../utils/thousand_formatter.dart';
 import '../../widgets/app_drawer.dart';
+import 'paket_vendor_detail_page.dart';
 
 class PaketVendorPage extends StatefulWidget {
   const PaketVendorPage({Key? key}) : super(key: key);
@@ -21,17 +22,32 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
       filled: true,
       fillColor: Colors.grey.shade50,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF0F3D68))),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFF0F3D68)),
+      ),
     );
   }
 
-  void _confirmDelete(BuildContext context, String title, String content, VoidCallback onConfirm) {
+  void _confirmDelete(
+    BuildContext context,
+    String title,
+    String content,
+    VoidCallback onConfirm,
+  ) {
     Get.defaultDialog(
       backgroundColor: Colors.white,
       radius: 12,
       title: title,
-      titleStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+      titleStyle: const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: Colors.black87,
+      ),
       middleText: content,
       middleTextStyle: TextStyle(fontSize: 14, color: Colors.grey.shade700),
       textConfirm: 'Hapus',
@@ -46,15 +62,23 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
     );
   }
 
-  void _showPaketVendorForm(BuildContext context, PaketVendorController controller, VendorController vendorController, PaketVendorModel? paket) {
+  void _showPaketVendorForm(
+    BuildContext context,
+    PaketVendorController controller,
+    VendorController vendorController,
+    PaketVendorModel? paket,
+  ) {
     final bool isEdit = paket != null;
-    final namaCtrl = TextEditingController(text: isEdit ? paket.namaPaketVendor : '');
-    final hargaCollabCtrl = TextEditingController(text: isEdit ? ThousandSeparatorFormatter.format(paket.hargaCollab) : '');
-    final hargaPublishCtrl = TextEditingController(text: isEdit ? ThousandSeparatorFormatter.format(paket.hargaPublish) : '');
+    final namaCtrl = TextEditingController(
+      text: isEdit ? paket.namaPaketVendor : '',
+    );
     int? selectedVendorId = paket?.vendorId;
 
-    String localCategory = paket != null 
-        ? (vendorController.vendorList.firstWhereOrNull((v) => v.id == paket.vendorId)?.kategori ?? vendorController.staticVendorCategories.first)
+    String localCategory = paket != null
+        ? (vendorController.vendorList
+                  .firstWhereOrNull((v) => v.id == paket.vendorId)
+                  ?.kategori ??
+              vendorController.staticVendorCategories.first)
         : vendorController.staticVendorCategories.first;
 
     if (!vendorController.staticVendorCategories.contains(localCategory)) {
@@ -93,7 +117,13 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    Text(isEdit ? 'Edit Paket Vendor' : 'Tambah Paket Vendor', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(
+                      isEdit ? 'Edit Paket Vendor' : 'Tambah Paket Vendor',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     DropdownButtonFormField<String>(
                       value: localCategory,
@@ -101,11 +131,22 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                       dropdownColor: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       elevation: 4,
-                      icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF0F3D68)),
-                      items: vendorController.staticVendorCategories.map((String category) {
+                      icon: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Color(0xFF0F3D68),
+                      ),
+                      items: vendorController.staticVendorCategories.map((
+                        String category,
+                      ) {
                         return DropdownMenuItem<String>(
                           value: category,
-                          child: Text(category, style: const TextStyle(fontSize: 15, color: Colors.black87)),
+                          child: Text(
+                            category,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              color: Colors.black87,
+                            ),
+                          ),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -124,27 +165,32 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                       dropdownColor: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       elevation: 4,
-                      icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF0F3D68)),
-                      items: vendorController.vendorList.where((v) => v.kategori == localCategory).map((v) {
-                        return DropdownMenuItem(value: v.id, child: Text(v.namaVendor, style: const TextStyle(fontSize: 15, color: Colors.black87)));
-                      }).toList(),
-                      onChanged: (val) => setState(() => selectedVendorId = val),
+                      icon: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Color(0xFF0F3D68),
+                      ),
+                      items: vendorController.vendorList
+                          .where((v) => v.kategori == localCategory)
+                          .map((v) {
+                            return DropdownMenuItem(
+                              value: v.id,
+                              child: Text(
+                                v.namaVendor,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(),
+                      onChanged: (val) =>
+                          setState(() => selectedVendorId = val),
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(controller: namaCtrl, decoration: _inputDecoration('Nama Paket Vendor')),
-                    const SizedBox(height: 12),
                     TextFormField(
-                      controller: hargaCollabCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [ThousandSeparatorFormatter()],
-                      decoration: _inputDecoration('Harga Beli / Modal (Internal)'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: hargaPublishCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [ThousandSeparatorFormatter()],
-                      decoration: _inputDecoration('Harga Jual / Publish (Klien)'),
+                      controller: namaCtrl,
+                      decoration: _inputDecoration('Nama Paket Vendor'),
                     ),
                     const SizedBox(height: 24),
                     SizedBox(
@@ -154,33 +200,55 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0F3D68),
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           if (selectedVendorId == null) {
                             Get.snackbar('Error', 'Vendor wajib dipilih');
                             return;
                           }
                           String nama = namaCtrl.text.trim();
                           if (nama.isEmpty) {
-                            Get.snackbar('Error', 'Nama Paket tidak boleh kosong');
+                            Get.snackbar(
+                              'Error',
+                              'Nama Paket tidak boleh kosong',
+                            );
                             return;
                           }
                           final model = PaketVendorModel(
                             id: paket?.id,
                             vendorId: selectedVendorId!,
                             namaPaketVendor: nama,
-                            hargaCollab: ThousandSeparatorFormatter.parse(hargaCollabCtrl.text),
-                            hargaPublish: ThousandSeparatorFormatter.parse(hargaPublishCtrl.text),
+                            hargaCollab: paket?.hargaCollab ?? 0,
+                            hargaPublish: paket?.hargaPublish ?? 0,
                           );
                           if (isEdit) {
-                            controller.updatePaketVendor(model);
+                            await controller.updatePaketVendor(model);
+                            Get.back();
                           } else {
-                            controller.addPaketVendor(model);
+                            int newId = await controller.addPaketVendor(model);
+                            Get.back();
+
+                            // Navigate to detail page
+                            final insertedPaket = controller.paketVendorList
+                                .firstWhereOrNull((p) => p.id == newId);
+                            if (insertedPaket != null) {
+                              Get.to(
+                                () => const PaketVendorDetailPage(),
+                                arguments: insertedPaket,
+                              );
+                            }
                           }
-                          Get.back();
                         },
-                        child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        child: const Text(
+                          'Simpan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -188,7 +256,7 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                 ),
               ),
             );
-          }
+          },
         );
       },
     );
@@ -198,12 +266,15 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
   Widget build(BuildContext context) {
     final PaketVendorController controller = Get.find<PaketVendorController>();
     final VendorController vendorCtrl = Get.find<VendorController>();
-    
+
     return Scaffold(
       backgroundColor: Colors.grey[50],
       drawer: const AppDrawer(currentRoute: '/master-paket-vendor'),
       appBar: AppBar(
-        title: const Text('Paket Vendor', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Paket Vendor',
+          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.grey[50],
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF0F3D68)),
@@ -226,15 +297,27 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                 fillColor: Colors.white,
                 hintText: 'Cari nama paket...',
                 prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 16,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
               ),
             ),
           ),
           Builder(
             builder: (context) {
-              final categories = ['Semua', ...vendorCtrl.staticVendorCategories];
+              final categories = [
+                'Semua',
+                ...vendorCtrl.staticVendorCategories,
+              ];
               return SizedBox(
                 height: 40,
                 child: ListView.builder(
@@ -246,7 +329,8 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Obx(() {
-                        final isSelected = controller.selectedPaketCategory.value == cat;
+                        final isSelected =
+                            controller.selectedPaketCategory.value == cat;
                         return ChoiceChip(
                           label: Text(cat),
                           selected: isSelected,
@@ -254,11 +338,14 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                           backgroundColor: Colors.grey.shade100,
                           labelStyle: TextStyle(
                             color: isSelected ? Colors.white : Colors.black87,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                           onSelected: (bool selected) {
                             controller.selectedPaketCategory.value = cat;
-                            controller.selectedPaketVendor.value = 'Semua Vendor';
+                            controller.selectedPaketVendor.value =
+                                'Semua Vendor';
                             controller.currentPaketVendorPage.value = 1;
                           },
                         );
@@ -267,7 +354,7 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                   },
                 ),
               );
-            }
+            },
           ),
           const SizedBox(height: 12),
           Padding(
@@ -275,24 +362,45 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
             child: Obx(() {
               final availableVendors = controller.availableVendorsForFilter;
               return DropdownButtonFormField<String>(
-                value: availableVendors.contains(controller.selectedPaketVendor.value) 
-                    ? controller.selectedPaketVendor.value 
+                value:
+                    availableVendors.contains(
+                      controller.selectedPaketVendor.value,
+                    )
+                    ? controller.selectedPaketVendor.value
                     : 'Semua Vendor',
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.shade300)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  ),
                 ),
                 dropdownColor: Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 elevation: 4,
-                icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF0F3D68)),
+                icon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: Color(0xFF0F3D68),
+                ),
                 items: availableVendors.map((String vendor) {
                   return DropdownMenuItem<String>(
                     value: vendor,
-                    child: Text(vendor, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+                    child: Text(
+                      vendor,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black87,
+                      ),
+                    ),
                   );
                 }).toList(),
                 onChanged: (newValue) {
@@ -309,23 +417,36 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
             child: Obx(() {
               final pakets = controller.paginatedPaketVendorList;
               if (pakets.isEmpty) {
-                return const Center(child: Text('Tidak ada data paket vendor.'));
+                return const Center(
+                  child: Text('Tidak ada data paket vendor.'),
+                );
               }
               return ListView.builder(
                 itemCount: pakets.length,
                 itemBuilder: (context, index) {
                   final paket = pakets[index];
-                  final vendor = vendorCtrl.vendorList.firstWhereOrNull((v) => v.id == paket.vendorId);
+                  final vendor = vendorCtrl.vendorList.firstWhereOrNull(
+                    (v) => v.id == paket.vendorId,
+                  );
                   final paketCategory = vendor?.kategori ?? 'Lainnya';
                   final paketVendorName = vendor?.namaVendor ?? 'Unknown';
 
                   return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: [
@@ -333,16 +454,40 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(paket.namaPaketVendor, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              Text(
+                                paket.namaPaketVendor,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Text(paketVendorName, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text(
+                                    paketVendorName,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(4)),
-                                    child: Text(paketCategory, style: const TextStyle(fontSize: 10, color: Colors.black87)),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade200,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      paketCategory,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -350,11 +495,30 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                               Wrap(
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  Text('Collab: Rp ${ThousandSeparatorFormatter.format(paket.hargaCollab)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                  Text(
+                                    'Collab: Rp ${ThousandSeparatorFormatter.format(paket.hargaCollab)}',
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                   const SizedBox(width: 8),
-                                  const Text('|', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                                  const Text(
+                                    '|',
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                   const SizedBox(width: 8),
-                                  Text('Publish: Rp ${ThousandSeparatorFormatter.format(paket.hargaPublish)}', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade700, fontSize: 12)),
+                                  Text(
+                                    'Publish: Rp ${ThousandSeparatorFormatter.format(paket.hargaPublish)}',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.green.shade700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -368,22 +532,33 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                                 backgroundColor: const Color(0xFF0F3D68),
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size(80, 36),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                               ),
                               onPressed: () {
-                                Get.toNamed('/paket-vendor-detail', arguments: paket);
+                                Get.toNamed(
+                                  '/paket-vendor-detail',
+                                  arguments: paket,
+                                );
                               },
-                              child: const Text('Edit Paket', style: TextStyle(fontSize: 12)),
+                              child: const Text(
+                                'Edit Paket',
+                                style: TextStyle(fontSize: 12),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             IconButton(
                               icon: const Icon(Icons.delete, color: Colors.red),
                               onPressed: () => _confirmDelete(
-                                context, 
-                                'Hapus Paket Vendor', 
-                                'Yakin menghapus paket ${paket.namaPaketVendor}?', 
-                                () => controller.deletePaketVendor(paket.id!)
+                                context,
+                                'Hapus Paket Vendor',
+                                'Yakin menghapus paket ${paket.namaPaketVendor}?',
+                                () => controller.deletePaketVendor(paket.id!),
                               ),
                             ),
                           ],
@@ -396,7 +571,8 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
             }),
           ),
           Obx(() {
-            if (controller.paketVendorList.isEmpty) return const SizedBox.shrink();
+            if (controller.paketVendorList.isEmpty)
+              return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(right: 80, bottom: 16, top: 8),
               child: Row(
@@ -404,12 +580,20 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.chevron_left),
-                    onPressed: controller.currentPaketVendorPage.value > 1 ? () => controller.currentPaketVendorPage.value-- : null,
+                    onPressed: controller.currentPaketVendorPage.value > 1
+                        ? () => controller.currentPaketVendorPage.value--
+                        : null,
                   ),
-                  Text('Halaman ${controller.currentPaketVendorPage.value} dari ${controller.totalPaketVendorPages}'),
+                  Text(
+                    'Halaman ${controller.currentPaketVendorPage.value} dari ${controller.totalPaketVendorPages}',
+                  ),
                   IconButton(
                     icon: const Icon(Icons.chevron_right),
-                    onPressed: controller.currentPaketVendorPage.value < controller.totalPaketVendorPages ? () => controller.currentPaketVendorPage.value++ : null,
+                    onPressed:
+                        controller.currentPaketVendorPage.value <
+                            controller.totalPaketVendorPages
+                        ? () => controller.currentPaketVendorPage.value++
+                        : null,
                   ),
                 ],
               ),
@@ -420,7 +604,8 @@ class _PaketVendorPageState extends State<PaketVendorPage> {
       floatingActionButton: FloatingActionButton(
         heroTag: 'fabPaketVendor',
         backgroundColor: const Color(0xFF0F3D68),
-        onPressed: () => _showPaketVendorForm(context, controller, vendorCtrl, null),
+        onPressed: () =>
+            _showPaketVendorForm(context, controller, vendorCtrl, null),
         child: const Icon(Icons.add, color: Colors.white),
       ),
     );
