@@ -3,6 +3,8 @@ import 'package:path/path.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/models/klien_model.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/models/vendor_model.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/models/item_model.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_model.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_detail_item_model.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/termin_model.dart';
@@ -26,7 +28,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 12,
+      version: 13,
 
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
@@ -208,6 +210,30 @@ class DbHelper {
         );
       } catch (_) {}
     }
+    if (oldVersion < 13) {
+      await db.execute('''
+        CREATE TABLE usher_acara (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nama_klien TEXT NOT NULL,
+          tanggal TEXT NOT NULL,
+          tempat TEXT NOT NULL,
+          status_pdf INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE usher_tamu (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          id_acara INTEGER NOT NULL,
+          nama TEXT NOT NULL,
+          rombongan INTEGER NOT NULL DEFAULT 1,
+          foto_path TEXT,
+          is_hadir INTEGER NOT NULL DEFAULT 0,
+          waktu_kehadiran TEXT,
+          FOREIGN KEY (id_acara) REFERENCES usher_acara (id) ON DELETE CASCADE
+        )
+      ''');
+    }
     if (oldVersion < 8) {
       await db.execute('''
         CREATE TABLE paket_detail_paket_vendor (
@@ -330,6 +356,29 @@ class DbHelper {
         nama_tamu TEXT NOT NULL,
         waktu_hadir TEXT,
         FOREIGN KEY (acara_id) REFERENCES acara (id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE usher_acara (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nama_klien TEXT NOT NULL,
+        tanggal TEXT NOT NULL,
+        tempat TEXT NOT NULL,
+        status_pdf INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE usher_tamu (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_acara INTEGER NOT NULL,
+        nama TEXT NOT NULL,
+        rombongan INTEGER NOT NULL DEFAULT 1,
+        foto_path TEXT,
+        is_hadir INTEGER NOT NULL DEFAULT 0,
+        waktu_kehadiran TEXT,
+        FOREIGN KEY (id_acara) REFERENCES usher_acara (id) ON DELETE CASCADE
       )
     ''');
 
@@ -1177,5 +1226,83 @@ class DbHelper {
         }
       }
     });
+  }
+  // --- CRUD usher_acara ---
+  Future<int> insertUsherAcara(UsherAcaraModel acara) async {
+    Database db = await instance.database;
+    return await db.insert('usher_acara', acara.toMap());
+  }
+
+  Future<List<UsherAcaraModel>> getUsherAcaraList() async {
+    Database db = await instance.database;
+    final List<Map<String, dynamic>> maps = await db.query('usher_acara');
+    return List.generate(maps.length, (i) => UsherAcaraModel.fromMap(maps[i]));
+  }
+
+  Future<UsherAcaraModel?> getUsherAcaraById(int id) async {
+    Database db = await instance.database;
+    final maps = await db.query(
+      'usher_acara',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (maps.isNotEmpty) return UsherAcaraModel.fromMap(maps.first);
+    return null;
+  }
+
+  Future<int> updateUsherAcara(UsherAcaraModel acara) async {
+    Database db = await instance.database;
+    return await db.update(
+      'usher_acara',
+      acara.toMap(),
+      where: 'id = ?',
+      whereArgs: [acara.id],
+    );
+  }
+
+  Future<int> deleteUsherAcara(int id) async {
+    Database db = await instance.database;
+    return await db.delete('usher_acara', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- CRUD usher_tamu ---
+  Future<int> insertUsherTamu(UsherTamuModel tamu) async {
+    Database db = await instance.database;
+    return await db.insert('usher_tamu', tamu.toMap());
+  }
+
+  Future<List<UsherTamuModel>> getUsherTamuByAcaraId(int idAcara) async {
+    Database db = await instance.database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'usher_tamu',
+      where: 'id_acara = ?',
+      whereArgs: [idAcara],
+    );
+    return List.generate(maps.length, (i) => UsherTamuModel.fromMap(maps[i]));
+  }
+
+  Future<List<UsherTamuModel>> searchUsherTamu(int idAcara, String query) async {
+    Database db = await instance.database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'usher_tamu',
+      where: 'id_acara = ? AND nama LIKE ?',
+      whereArgs: [idAcara, '%$query%'],
+    );
+    return List.generate(maps.length, (i) => UsherTamuModel.fromMap(maps[i]));
+  }
+
+  Future<int> updateUsherTamu(UsherTamuModel tamu) async {
+    Database db = await instance.database;
+    return await db.update(
+      'usher_tamu',
+      tamu.toMap(),
+      where: 'id = ?',
+      whereArgs: [tamu.id],
+    );
+  }
+
+  Future<int> deleteUsherTamu(int id) async {
+    Database db = await instance.database;
+    return await db.delete('usher_tamu', where: 'id = ?', whereArgs: [id]);
   }
 }

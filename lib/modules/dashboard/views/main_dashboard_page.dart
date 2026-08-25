@@ -52,13 +52,7 @@ class MainDashboardPage extends StatelessWidget {
               textColor: const Color(0xFF782E2F),
               iconColor: const Color(0xFF782E2F),
               onTap: () {
-                Get.snackbar(
-                  'Info',
-                  '🚧 Coming Soon!',
-                  snackPosition: SnackPosition.BOTTOM,
-                  backgroundColor: const Color(0xFFFFF7E4),
-                  colorText: const Color(0xFF782E2F),
-                );
+                Get.toNamed('/usher-acara');
               },
             ),
             const SizedBox(height: 32),
