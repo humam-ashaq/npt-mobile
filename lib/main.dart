@@ -12,6 +12,7 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/controllers/tamu_control
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/profile/controllers/pengaturan_wo_controller.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_acara_controller.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_tamu_controller.dart';
 import 'package:npt_mobile/modules/dashboard/views/splash_page.dart';
 import 'package:npt_mobile/modules/dashboard/views/main_dashboard_page.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/views/dashboard_page.dart';
@@ -29,6 +30,7 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/views/acara_detail_page.
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/views/buku_tamu_page.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/views/paket_detail_page.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/views/usher_acara_page.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/views/usher_tamu_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +56,7 @@ void main() async {
   
   // Inject global controllers for Kasih Usher
   Get.put(UsherAcaraController(), permanent: true);
+  Get.put(UsherTamuController(), permanent: true);
   
   runApp(const MyApp());
 }
@@ -91,6 +94,7 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/paket-detail', page: () => const PaketDetailPage()),
         GetPage(name: '/paket-vendor-detail', page: () => const PaketVendorDetailPage()),
         GetPage(name: '/usher-acara', page: () => const UsherAcaraPage()),
+        GetPage(name: '/usher-tamu', page: () => const UsherTamuPage()),
       ],
     );
   }
