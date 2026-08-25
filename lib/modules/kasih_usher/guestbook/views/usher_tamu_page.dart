@@ -254,198 +254,210 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.upload_file),
-            onPressed: () {
-              Get.snackbar(
-                'Info', 
-                'Import coming soon', 
-                snackPosition: SnackPosition.BOTTOM,
-                backgroundColor: brandCream,
-                colorText: brandMaroon,
-              );
-            },
+            onPressed: () => controller.importTamuFromCsv(),
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          // Header Stats
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            color: brandCream.withValues(alpha: 0.3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  acara.namaKlien,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: brandMaroon),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${DateFormat('dd MMMM yyyy').format(DateTime.parse(acara.tanggal))} • ${acara.tempat}',
-                  style: const TextStyle(color: Colors.black87),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Obx(() => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+          Column(
+            children: [
+              // Header Stats
+              Container(
+                padding: const EdgeInsets.all(16.0),
+                color: brandCream.withValues(alpha: 0.3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildStatBadge('Total', controller.totalTamu.toString(), Colors.blue.shade700),
-                    _buildStatBadge('Hadir', controller.totalHadir.toString(), Colors.green.shade700),
-                    _buildStatBadge('Belum', controller.totalBelumHadir.toString(), Colors.orange.shade700),
+                    Text(
+                      acara.namaKlien,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: brandMaroon),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${DateFormat('dd MMMM yyyy').format(DateTime.parse(acara.tanggal))} • ${acara.tempat}',
+                      style: const TextStyle(color: Colors.black87),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    Obx(() => Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatBadge('Total', controller.totalTamu.toString(), Colors.blue.shade700),
+                        _buildStatBadge('Hadir', controller.totalHadir.toString(), Colors.green.shade700),
+                        _buildStatBadge('Belum', controller.totalBelumHadir.toString(), Colors.orange.shade700),
+                      ],
+                    )),
                   ],
-                )),
-              ],
-            ),
-          ),
-          
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Cari nama tamu...',
-                prefixIcon: const Icon(Icons.search, color: brandMaroon),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: Colors.grey.shade300)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: brandMaroon)),
+                ),
               ),
-              onChanged: (val) => controller.searchTamu(val),
-            ),
-          ),
-          
-          const Divider(height: 1),
-          
-          // List View
-          Expanded(
-            child: Obx(() {
-              if (controller.isLoading.value) {
-                return const Center(child: CircularProgressIndicator(color: brandMaroon));
-              }
-              if (controller.filteredTamuList.isEmpty) {
-                return const Center(
-                  child: Text('Tidak ada tamu ditemukan.', style: TextStyle(color: Colors.grey, fontSize: 16)),
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 80, top: 8),
-                itemCount: controller.filteredTamuList.length,
-                itemBuilder: (context, index) {
-                  final tamu = controller.filteredTamuList[index];
-                  final bool isCheckedIn = tamu.isHadir;
+              
+              // Search Bar
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama tamu...',
+                    prefixIcon: const Icon(Icons.search, color: brandMaroon),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: Colors.grey.shade300)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: brandMaroon)),
+                  ),
+                  onChanged: (val) => controller.searchTamu(val),
+                ),
+              ),
+              
+              const Divider(height: 1),
+              
+              // List View
+              Expanded(
+                child: Obx(() {
+                  if (controller.isLoading.value) {
+                    return const Center(child: CircularProgressIndicator(color: brandMaroon));
+                  }
+                  if (controller.filteredTamuList.isEmpty) {
+                    return const Center(
+                      child: Text('Tidak ada tamu ditemukan.', style: TextStyle(color: Colors.grey, fontSize: 16)),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 80, top: 8),
+                    itemCount: controller.filteredTamuList.length,
+                    itemBuilder: (context, index) {
+                      final tamu = controller.filteredTamuList[index];
+                      final bool isCheckedIn = tamu.isHadir;
 
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    elevation: 1,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onLongPress: () => _showGuestOptions(context, tamu),
-                      onTap: () {
-                        if (!isCheckedIn) {
-                          controller.updateStatusHadir(tamu.id!, true);
-                        } else {
-                          Get.defaultDialog(
-                            title: 'Batalkan Kehadiran',
-                            middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
-                            textConfirm: 'Ya',
-                            textCancel: 'Tidak',
-                            confirmTextColor: brandCream,
-                            buttonColor: brandMaroon,
-                            cancelTextColor: brandMaroon,
-                            onConfirm: () {
-                              controller.updateStatusHadir(tamu.id!, false);
-                              Get.back();
-                            },
-                          );
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: isCheckedIn ? Colors.green.shade100 : Colors.grey.shade200,
-                              child: Icon(
-                                isCheckedIn ? Icons.check : Icons.person,
-                                color: isCheckedIn ? Colors.green : Colors.grey,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tamu.nama,
-                                    style: TextStyle(
-                                      fontWeight: isCheckedIn ? FontWeight.bold : FontWeight.normal,
-                                      fontSize: 16,
-                                      color: isCheckedIn ? Colors.black87 : Colors.black54,
-                                    ),
+                      return Card(
+                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        elevation: 1,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onLongPress: () => _showGuestOptions(context, tamu),
+                          onTap: () {
+                            if (!isCheckedIn) {
+                              controller.updateStatusHadir(tamu.id!, true);
+                            } else {
+                              Get.defaultDialog(
+                                title: 'Batalkan Kehadiran',
+                                middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
+                                textConfirm: 'Ya',
+                                textCancel: 'Tidak',
+                                confirmTextColor: brandCream,
+                                buttonColor: brandMaroon,
+                                cancelTextColor: brandMaroon,
+                                onConfirm: () {
+                                  controller.updateStatusHadir(tamu.id!, false);
+                                  Get.back();
+                                },
+                              );
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: isCheckedIn ? Colors.green.shade100 : Colors.grey.shade200,
+                                  child: Icon(
+                                    isCheckedIn ? Icons.check : Icons.person,
+                                    color: isCheckedIn ? Colors.green : Colors.grey,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Row(
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: brandCream,
-                                          borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(color: brandMaroon.withValues(alpha: 0.3)),
-                                        ),
-                                        child: Text(
-                                          'Rombongan: ${tamu.rombongan}',
-                                          style: const TextStyle(fontSize: 12, color: brandMaroon, fontWeight: FontWeight.bold),
+                                      Text(
+                                        tamu.nama,
+                                        style: TextStyle(
+                                          fontWeight: isCheckedIn ? FontWeight.bold : FontWeight.normal,
+                                          fontSize: 16,
+                                          color: isCheckedIn ? Colors.black87 : Colors.black54,
                                         ),
                                       ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: brandCream,
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(color: brandMaroon.withValues(alpha: 0.3)),
+                                            ),
+                                            child: Text(
+                                              'Rombongan: ${tamu.rombongan}',
+                                              style: const TextStyle(fontSize: 12, color: brandMaroon, fontWeight: FontWeight.bold),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      if (isCheckedIn && tamu.waktuKehadiran != null)
+                                        Text(
+                                          'Hadir: ${DateFormat('HH:mm:ss').format(tamu.waktuKehadiran!)}', 
+                                          style: const TextStyle(color: Colors.green, fontSize: 13)
+                                        )
+                                      else
+                                        const Text('Belum Hadir', style: TextStyle(color: Colors.grey, fontSize: 13)),
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  if (isCheckedIn && tamu.waktuKehadiran != null)
-                                    Text(
-                                      'Hadir: ${DateFormat('HH:mm:ss').format(tamu.waktuKehadiran!)}', 
-                                      style: const TextStyle(color: Colors.green, fontSize: 13)
-                                    )
-                                  else
-                                    const Text('Belum Hadir', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                                ],
-                              ),
+                                ),
+                                Checkbox(
+                                  value: isCheckedIn,
+                                  activeColor: brandMaroon,
+                                  onChanged: (val) {
+                                    if (val == true) {
+                                      controller.updateStatusHadir(tamu.id!, true);
+                                    } else {
+                                      Get.defaultDialog(
+                                        title: 'Batalkan Kehadiran',
+                                        middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
+                                        textConfirm: 'Ya',
+                                        textCancel: 'Tidak',
+                                        confirmTextColor: brandCream,
+                                        buttonColor: brandMaroon,
+                                        cancelTextColor: brandMaroon,
+                                        onConfirm: () {
+                                          controller.updateStatusHadir(tamu.id!, false);
+                                          Get.back();
+                                        },
+                                      );
+                                    }
+                                  },
+                                ),
+                              ],
                             ),
-                            Checkbox(
-                              value: isCheckedIn,
-                              activeColor: brandMaroon,
-                              onChanged: (val) {
-                                if (val == true) {
-                                  controller.updateStatusHadir(tamu.id!, true);
-                                } else {
-                                  Get.defaultDialog(
-                                    title: 'Batalkan Kehadiran',
-                                    middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
-                                    textConfirm: 'Ya',
-                                    textCancel: 'Tidak',
-                                    confirmTextColor: brandCream,
-                                    buttonColor: brandMaroon,
-                                    cancelTextColor: brandMaroon,
-                                    onConfirm: () {
-                                      controller.updateStatusHadir(tamu.id!, false);
-                                      Get.back();
-                                    },
-                                  );
-                                }
-                              },
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   );
-                },
-              );
-            }),
+                }),
+              ),
+            ],
+          ),
+          Obx(() => controller.isLoading.value
+            ? Container(
+                color: Colors.black54,
+                child: const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: brandCream),
+                      SizedBox(height: 16),
+                      Text('Mengimpor data...', style: TextStyle(color: brandCream, fontSize: 16)),
+                    ],
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
           ),
         ],
       ),

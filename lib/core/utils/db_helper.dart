@@ -1305,4 +1305,18 @@ class DbHelper {
     Database db = await instance.database;
     return await db.delete('usher_tamu', where: 'id = ?', whereArgs: [id]);
   }
+
+  Future<void> batchInsertUsherTamu(List<UsherTamuModel> tamuList) async {
+    Database db = await instance.database;
+    await db.transaction((txn) async {
+      for (var tamu in tamuList) {
+        await txn.insert('usher_tamu', tamu.toMap());
+      }
+    });
+  }
+
+  Future<int> deleteSemuaTamuByAcara(int idAcara) async {
+    Database db = await instance.database;
+    return await db.delete('usher_tamu', where: 'id_acara = ?', whereArgs: [idAcara]);
+  }
 }

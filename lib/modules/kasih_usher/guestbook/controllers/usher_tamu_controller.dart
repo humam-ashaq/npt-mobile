@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:csv/csv.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
@@ -110,5 +115,112 @@ class UsherTamuController extends GetxController {
     if (currentAcara == null) return;
     await DbHelper.instance.deleteUsherTamu(idTamu);
     await loadTamu(currentAcara!);
+  }
+
+  Future<void> importTamuFromCsv() async {
+    if (currentAcara == null) return;
+
+    if (allTamuList.isNotEmpty) {
+      Get.defaultDialog(
+        title: 'Peringatan Import',
+        middleText: 'Sudah ada data tamu di acara ini. Apa yang ingin Anda lakukan dengan file CSV ini?',
+        confirm: ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF782E2F), foregroundColor: Colors.white),
+          onPressed: () {
+            Get.back();
+            _processCsvImport(clearExisting: true);
+          },
+          child: const Text('Timpa Data Lama'),
+        ),
+        cancel: OutlinedButton(
+          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF782E2F)),
+          onPressed: () {
+            Get.back();
+            _processCsvImport(clearExisting: false);
+          },
+          child: const Text('Tambahkan'),
+        ),
+        textCustom: 'Batal',
+        onCustom: () => Get.back(),
+      );
+    } else {
+      _processCsvImport(clearExisting: false);
+    }
+  }
+
+  Future<void> _processCsvImport({required bool clearExisting}) async {
+    try {
+      FilePickerResult? result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+
+      if (result == null) {
+        return; // User canceled the picker
+      }
+
+      isLoading.value = true;
+      final file = File(result.files.single.path!);
+      final csvString = await file.readAsString(encoding: utf8);
+      final List<List<dynamic>> rows = const CsvToListConverter().convert(csvString);
+
+      if (rows.isEmpty) {
+        Get.snackbar('Error', 'File CSV kosong');
+        isLoading.value = false;
+        return;
+      }
+
+      // Check header
+      int startIndex = 0;
+      final firstCell = rows[0].isNotEmpty ? rows[0][0].toString().toLowerCase().trim() : '';
+      if (['nama', 'name', 'tamu', 'no', 'nomor'].contains(firstCell)) {
+        startIndex = 1;
+      }
+
+      List<UsherTamuModel> toInsert = [];
+      for (int i = startIndex; i < rows.length; i++) {
+        final row = rows[i];
+        if (row.isEmpty) continue;
+
+        final nama = row[0].toString().trim();
+        if (nama.isEmpty) continue;
+
+        int rombongan = 1;
+        if (row.length > 1) {
+          rombongan = int.tryParse(row[1].toString().trim()) ?? 1;
+        }
+
+        toInsert.add(UsherTamuModel(
+          idAcara: currentAcara!.id!,
+          nama: nama,
+          rombongan: rombongan,
+          isHadir: false,
+        ));
+      }
+
+      if (toInsert.isEmpty) {
+        Get.snackbar('Info', 'Tidak ada data valid yang dapat diimpor.');
+        isLoading.value = false;
+        return;
+      }
+
+      if (clearExisting) {
+        await DbHelper.instance.deleteSemuaTamuByAcara(currentAcara!.id!);
+      }
+      
+      await DbHelper.instance.batchInsertUsherTamu(toInsert);
+      
+      await loadTamu(currentAcara!);
+      Get.snackbar(
+        'Berhasil', 
+        'Berhasil import ${toInsert.length} tamu!',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal mengimpor CSV: $e');
+    } finally {
+      isLoading.value = false;
+    }
   }
 }
