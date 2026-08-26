@@ -1319,4 +1319,14 @@ class DbHelper {
     Database db = await instance.database;
     return await db.delete('usher_tamu', where: 'id_acara = ?', whereArgs: [idAcara]);
   }
+
+  Future<int> updateUsherTamuFoto(int id, String fotoPath) async {
+    Database db = await instance.database;
+    return await db.update(
+      'usher_tamu',
+      {'foto_path': fotoPath},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 }

@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_acara_controller.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
-import 'package:npt_mobile/modules/npt_wo/widgets/app_drawer.dart';
 
 class UsherAcaraPage extends StatelessWidget {
   const UsherAcaraPage({Key? key}) : super(key: key);
@@ -18,13 +17,24 @@ class UsherAcaraPage extends StatelessWidget {
       filled: true,
       fillColor: Colors.grey.shade50,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: brandMaroon)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: brandMaroon),
+      ),
       labelStyle: const TextStyle(color: brandMaroon),
     );
   }
 
-  void _confirmDelete(BuildContext context, String title, String content, VoidCallback onConfirm) {
+  void _confirmDelete(
+    BuildContext context,
+    String title,
+    String content,
+    VoidCallback onConfirm,
+  ) {
     Get.defaultDialog(
       title: title,
       middleText: content,
@@ -40,7 +50,11 @@ class UsherAcaraPage extends StatelessWidget {
     );
   }
 
-  void _showUsherAcaraForm(BuildContext context, UsherAcaraController controller, {UsherAcaraModel? acara}) {
+  void _showUsherAcaraForm(
+    BuildContext context,
+    UsherAcaraController controller, {
+    UsherAcaraModel? acara,
+  }) {
     final isEdit = acara != null;
     final namaKlienCtrl = TextEditingController(text: acara?.namaKlien ?? '');
     final tanggalCtrl = TextEditingController(
@@ -49,8 +63,10 @@ class UsherAcaraPage extends StatelessWidget {
           : '',
     );
     final tempatCtrl = TextEditingController(text: acara?.tempat ?? '');
-    
-    DateTime? selectedDate = acara?.tanggal != null ? DateTime.parse(acara!.tanggal) : null;
+
+    DateTime? selectedDate = acara?.tanggal != null
+        ? DateTime.parse(acara!.tanggal)
+        : null;
 
     showModalBottomSheet(
       context: context,
@@ -83,12 +99,16 @@ class UsherAcaraPage extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  isEdit ? 'Edit Acara Usher' : 'Tambah Acara Usher', 
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: brandMaroon)
+                  isEdit ? 'Edit Acara Usher' : 'Tambah Acara Usher',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: brandMaroon,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 TextFormField(
-                  controller: namaKlienCtrl, 
+                  controller: namaKlienCtrl,
                   decoration: _inputDecoration('Nama Klien (CPP & CPW)'),
                 ),
                 const SizedBox(height: 12),
@@ -96,7 +116,10 @@ class UsherAcaraPage extends StatelessWidget {
                   controller: tanggalCtrl,
                   readOnly: true,
                   decoration: _inputDecoration('Tanggal Acara').copyWith(
-                    suffixIcon: const Icon(Icons.calendar_today, color: brandMaroon),
+                    suffixIcon: const Icon(
+                      Icons.calendar_today,
+                      color: brandMaroon,
+                    ),
                   ),
                   onTap: () async {
                     final DateTime? picked = await showDatePicker(
@@ -119,13 +142,15 @@ class UsherAcaraPage extends StatelessWidget {
                     );
                     if (picked != null) {
                       selectedDate = picked;
-                      tanggalCtrl.text = DateFormat('dd MMMM yyyy').format(picked);
+                      tanggalCtrl.text = DateFormat(
+                        'dd MMMM yyyy',
+                      ).format(picked);
                     }
                   },
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: tempatCtrl, 
+                  controller: tempatCtrl,
                   decoration: _inputDecoration('Tempat Acara'),
                 ),
                 const SizedBox(height: 24),
@@ -136,19 +161,23 @@ class UsherAcaraPage extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: brandMaroon,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                     onPressed: () {
-                      if (namaKlienCtrl.text.trim().isEmpty || 
-                          selectedDate == null || 
+                      if (namaKlienCtrl.text.trim().isEmpty ||
+                          selectedDate == null ||
                           tempatCtrl.text.trim().isEmpty) {
-                        Get.snackbar('Error', 'Semua field harus diisi',
+                        Get.snackbar(
+                          'Error',
+                          'Semua field harus diisi',
                           backgroundColor: brandCream,
                           colorText: brandMaroon,
                         );
                         return;
                       }
-                      
+
                       final model = UsherAcaraModel(
                         id: acara?.id,
                         namaKlien: namaKlienCtrl.text.trim(),
@@ -156,7 +185,7 @@ class UsherAcaraPage extends StatelessWidget {
                         tempat: tempatCtrl.text.trim(),
                         statusPdf: acara?.statusPdf ?? false,
                       );
-                      
+
                       if (isEdit) {
                         controller.updateUsherAcara(model);
                       } else {
@@ -164,7 +193,13 @@ class UsherAcaraPage extends StatelessWidget {
                       }
                       Get.back();
                     },
-                    child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: const Text(
+                      'Simpan',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -179,12 +214,14 @@ class UsherAcaraPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UsherAcaraController controller = Get.find<UsherAcaraController>();
-    
+
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      drawer: const AppDrawer(currentRoute: '/usher-acara'),
       appBar: AppBar(
-        title: const Text('Daftar Acara Usher', style: TextStyle(color: brandMaroon, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Daftar Acara Usher',
+          style: TextStyle(color: brandMaroon, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: brandCream,
         elevation: 0,
         iconTheme: const IconThemeData(color: brandMaroon),
@@ -207,8 +244,10 @@ class UsherAcaraPage extends StatelessWidget {
           itemCount: controller.usherAcaraList.length,
           itemBuilder: (context, index) {
             final acara = controller.usherAcaraList[index];
-            final formattedDate = DateFormat('dd MMMM yyyy').format(DateTime.parse(acara.tanggal));
-            
+            final formattedDate = DateFormat(
+              'dd MMMM yyyy',
+            ).format(DateTime.parse(acara.tanggal));
+
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
@@ -238,26 +277,43 @@ class UsherAcaraPage extends StatelessWidget {
                           children: [
                             Text(
                               acara.namaKlien,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: brandMaroon),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: brandMaroon,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
+                                const Icon(
+                                  Icons.calendar_today,
+                                  size: 14,
+                                  color: Colors.grey,
+                                ),
                                 const SizedBox(width: 4),
-                                Text(formattedDate, style: const TextStyle(color: Colors.black87)),
+                                Text(
+                                  formattedDate,
+                                  style: const TextStyle(color: Colors.black87),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 4),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.location_on, size: 14, color: Colors.grey),
+                                const Icon(
+                                  Icons.location_on,
+                                  size: 14,
+                                  color: Colors.grey,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     acara.tempat,
-                                    style: const TextStyle(color: Colors.black87),
+                                    style: const TextStyle(
+                                      color: Colors.black87,
+                                    ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -272,7 +328,11 @@ class UsherAcaraPage extends StatelessWidget {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.edit, color: Colors.blue),
-                            onPressed: () => _showUsherAcaraForm(context, controller, acara: acara),
+                            onPressed: () => _showUsherAcaraForm(
+                              context,
+                              controller,
+                              acara: acara,
+                            ),
                           ),
                           IconButton(
                             icon: const Icon(Icons.delete, color: Colors.red),

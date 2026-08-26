@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -361,13 +362,43 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                             padding: const EdgeInsets.all(12.0),
                             child: Row(
                               children: [
-                                CircleAvatar(
-                                  backgroundColor: isCheckedIn ? Colors.green.shade100 : Colors.grey.shade200,
-                                  child: Icon(
-                                    isCheckedIn ? Icons.check : Icons.person,
-                                    color: isCheckedIn ? Colors.green : Colors.grey,
-                                  ),
+                              GestureDetector(
+                                onTap: () => controller.ambilFotoTamu(tamu),
+                                child: Stack(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 24,
+                                      backgroundColor: isCheckedIn ? Colors.green.shade100 : Colors.grey.shade200,
+                                      backgroundImage: tamu.fotoPath != null && File(tamu.fotoPath!).existsSync()
+                                          ? FileImage(File(tamu.fotoPath!))
+                                          : null,
+                                      child: tamu.fotoPath != null && File(tamu.fotoPath!).existsSync()
+                                          ? null
+                                          : Icon(
+                                              isCheckedIn ? Icons.check : Icons.person,
+                                              color: isCheckedIn ? Colors.green : Colors.grey,
+                                            ),
+                                    ),
+                                    Positioned(
+                                      bottom: 0,
+                                      right: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          color: brandMaroon,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 1.5),
+                                        ),
+                                        child: const Icon(
+                                          Icons.camera_alt,
+                                          size: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                              ),
                                 const SizedBox(width: 16),
                                 Expanded(
                                   child: Column(

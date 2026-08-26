@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
@@ -221,6 +223,44 @@ class UsherTamuController extends GetxController {
       Get.snackbar('Error', 'Gagal mengimpor CSV: $e');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> ambilFotoTamu(UsherTamuModel tamu) async {
+    if (currentAcara == null) return;
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        imageQuality: 50,
+      );
+
+      if (pickedFile == null) return;
+
+      final appDir = await getApplicationDocumentsDirectory();
+      final photoDir = Directory('${appDir.path}/usher_photos');
+      if (!await photoDir.exists()) {
+        await photoDir.create(recursive: true);
+      }
+
+      final fileName = 'acara_${tamu.idAcara}_tamu_${tamu.id}.jpg';
+      final permanentPath = '${photoDir.path}/$fileName';
+
+      final file = File(pickedFile.path);
+      await file.copy(permanentPath);
+
+      await DbHelper.instance.updateUsherTamuFoto(tamu.id!, permanentPath);
+      await loadTamu(currentAcara!);
+      
+      Get.snackbar(
+        'Berhasil', 
+        'Foto tamu berhasil disimpan!',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal mengambil foto: $e');
     }
   }
 }
