@@ -1265,6 +1265,16 @@ class DbHelper {
     return await db.delete('usher_acara', where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<void> updateStatusPdf(int idAcara) async {
+    Database db = await instance.database;
+    await db.update(
+      'usher_acara',
+      {'status_pdf': 1},
+      where: 'id = ?',
+      whereArgs: [idAcara],
+    );
+  }
+
   // --- CRUD usher_tamu ---
   Future<int> insertUsherTamu(UsherTamuModel tamu) async {
     Database db = await instance.database;

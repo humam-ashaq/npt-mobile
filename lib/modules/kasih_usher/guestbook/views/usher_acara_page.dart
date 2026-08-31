@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_acara_controller.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_tamu_controller.dart';
 
 class UsherAcaraPage extends StatelessWidget {
   const UsherAcaraPage({Key? key}) : super(key: key);
@@ -211,6 +212,130 @@ class UsherAcaraPage extends StatelessWidget {
     );
   }
 
+  void _showBluetoothSheet(BuildContext context) {
+    final UsherTamuController controller = Get.put(UsherTamuController());
+    controller.getPairedDevices();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Printer Bluetooth',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: brandMaroon,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Obx(
+              () => Text(
+                controller.isBluetoothConnected.value
+                    ? 'Terhubung: ${controller.connectedDeviceName.value}'
+                    : 'Status: Tidak Terhubung',
+                style: TextStyle(
+                  color: controller.isBluetoothConnected.value
+                      ? Colors.green
+                      : Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: brandCream,
+                      foregroundColor: brandMaroon,
+                    ),
+                    onPressed: () => controller.getPairedDevices(),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Refresh'),
+                  ),
+                ),
+                Obx(() {
+                  if (controller.isBluetoothConnected.value) {
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 8.0),
+                      child: Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red.shade100,
+                            foregroundColor: Colors.red,
+                          ),
+                          onPressed: () {
+                            controller.disconnectBluetooth();
+                            Get.back();
+                          },
+                          icon: const Icon(Icons.link_off),
+                          label: const Text('Disconnect'),
+                        ),
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                }),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Perangkat Tersimpan:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Obx(() {
+              if (controller.pairedDevices.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Text(
+                    'Belum ada perangkat bluetooth yang tersimpan.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                );
+              }
+              return ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: controller.pairedDevices.length,
+                itemBuilder: (context, index) {
+                  final device = controller.pairedDevices[index];
+                  return ListTile(
+                    leading: const Icon(Icons.print, color: brandMaroon),
+                    title: Text(device.name ?? 'Unknown Device'),
+                    subtitle: Text(device.address ?? ''),
+                    onTap: () {
+                      controller.connectToDevice(device);
+                      Get.back();
+                    },
+                  );
+                },
+              );
+            }),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final UsherAcaraController controller = Get.find<UsherAcaraController>();
@@ -229,6 +354,20 @@ class UsherAcaraPage extends StatelessWidget {
           preferredSize: const Size.fromHeight(2),
           child: Container(color: brandMaroon, height: 2),
         ),
+        actions: [
+          Obx(() {
+            final tamuController = Get.put(UsherTamuController());
+            return IconButton(
+              icon: Icon(
+                Icons.bluetooth,
+                color: tamuController.isBluetoothConnected.value
+                    ? Colors.green
+                    : Colors.grey,
+              ),
+              onPressed: () => _showBluetoothSheet(context),
+            );
+          }),
+        ],
       ),
       body: Obx(() {
         if (controller.usherAcaraList.isEmpty) {
@@ -265,7 +404,24 @@ class UsherAcaraPage extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  Get.toNamed('/usher-tamu', arguments: acara);
+                  final tamuController = Get.put(UsherTamuController());
+                  if (!tamuController.isBluetoothConnected.value) {
+                    Get.defaultDialog(
+                      title: 'Printer Belum Terhubung',
+                      middleText: 'Bluetooth printer belum terkoneksi. Tetap masuk ke mode Buku Tamu?',
+                      textConfirm: 'Tetap Lanjut',
+                      textCancel: 'Batal',
+                      confirmTextColor: brandCream,
+                      buttonColor: brandMaroon,
+                      cancelTextColor: brandMaroon,
+                      onConfirm: () {
+                        Get.back();
+                        Get.toNamed('/usher-tamu', arguments: acara);
+                      },
+                    );
+                  } else {
+                    Get.toNamed('/usher-tamu', arguments: acara);
+                  }
                 },
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -323,6 +479,23 @@ class UsherAcaraPage extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (acara.statusPdf)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.green, width: 1),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.picture_as_pdf, size: 14, color: Colors.green),
+                              SizedBox(width: 4),
+                              Text('PDF', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -342,6 +515,42 @@ class UsherAcaraPage extends StatelessWidget {
                               'Yakin menghapus acara ${acara.namaKlien}?',
                               () => controller.deleteUsherAcara(acara.id!),
                             ),
+                          ),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, color: Colors.grey),
+                            onSelected: (value) async {
+                              final tamuController = Get.put(UsherTamuController());
+                              tamuController.currentAcara = acara;
+                              if (value == 'import') {
+                                await tamuController.loadTamu(acara);
+                                tamuController.importTamuFromCsv();
+                              } else if (value == 'pdf') {
+                                await tamuController.loadTamu(acara);
+                                tamuController.exportPdfReport();
+                              }
+                            },
+                            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                              const PopupMenuItem<String>(
+                                value: 'import',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.upload_file, color: brandMaroon),
+                                    SizedBox(width: 8),
+                                    Text('Impor Data Tamu'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem<String>(
+                                value: 'pdf',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.picture_as_pdf, color: brandMaroon),
+                                    SizedBox(width: 8),
+                                    Text('Export Laporan PDF'),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

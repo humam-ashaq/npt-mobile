@@ -1,25 +1,43 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:intl/intl.dart';
+import 'package:blue_thermal_printer/blue_thermal_printer.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_acara_controller.dart'
+    as npt_mobile_usher_acara;
 
 class UsherTamuController extends GetxController {
+  // --- Core State ---
   var allTamuList = <UsherTamuModel>[].obs;
   var filteredTamuList = <UsherTamuModel>[].obs;
+
+  // --- Bluetooth Printer State ---
+  final BlueThermalPrinter bluetooth = BlueThermalPrinter.instance;
+  var pairedDevices = <BluetoothDevice>[].obs;
+  var isBluetoothConnected = false.obs;
+  var connectedDeviceName = ''.obs;
   var isLoading = false.obs;
   var searchQuery = ''.obs;
 
   UsherAcaraModel? currentAcara;
 
   int get totalTamu => allTamuList.fold(0, (sum, item) => sum + item.rombongan);
-  int get totalHadir => allTamuList.where((t) => t.isHadir).fold(0, (sum, item) => sum + item.rombongan);
+  int get totalHadir => allTamuList
+      .where((t) => t.isHadir)
+      .fold(0, (sum, item) => sum + item.rombongan);
   int get totalBelumHadir => totalTamu - totalHadir;
 
   Future<void> loadTamu(UsherAcaraModel acara) async {
@@ -51,7 +69,10 @@ class UsherTamuController extends GetxController {
     if (query.isEmpty) {
       filteredTamuList.value = allTamuList;
     } else {
-      final list = await DbHelper.instance.searchUsherTamu(currentAcara!.id!, query);
+      final list = await DbHelper.instance.searchUsherTamu(
+        currentAcara!.id!,
+        query,
+      );
       filteredTamuList.value = list;
     }
   }
@@ -66,6 +87,43 @@ class UsherTamuController extends GetxController {
       waktuKehadiran: DateTime.now(),
     );
     await DbHelper.instance.insertUsherTamu(newTamu);
+    await loadTamu(currentAcara!);
+  }
+
+  Future<void> addTamuKiosk(
+    String nama,
+    int rombongan,
+    String? fotoPath,
+  ) async {
+    if (currentAcara == null) return;
+    final newTamu = UsherTamuModel(
+      idAcara: currentAcara!.id!,
+      nama: nama,
+      rombongan: rombongan,
+      fotoPath: fotoPath,
+      isHadir: true,
+      waktuKehadiran: DateTime.now(),
+    );
+    final id = await DbHelper.instance.insertUsherTamu(newTamu);
+    // Auto-print the label
+    final savedTamu = UsherTamuModel(
+      id: id,
+      idAcara: newTamu.idAcara,
+      nama: nama,
+      rombongan: rombongan,
+      fotoPath: fotoPath,
+      isHadir: true,
+      waktuKehadiran: newTamu.waktuKehadiran,
+    );
+    await printLabelTamu(savedTamu);
+    await loadTamu(currentAcara!);
+  }
+
+  Future<void> updateTamuFotoKiosk(int idTamu, String? fotoPath) async {
+    if (currentAcara == null) return;
+    if (fotoPath != null) {
+      await DbHelper.instance.updateUsherTamuFoto(idTamu, fotoPath);
+    }
     await loadTamu(currentAcara!);
   }
 
@@ -125,9 +183,13 @@ class UsherTamuController extends GetxController {
     if (allTamuList.isNotEmpty) {
       Get.defaultDialog(
         title: 'Peringatan Import',
-        middleText: 'Sudah ada data tamu di acara ini. Apa yang ingin Anda lakukan dengan file CSV ini?',
+        middleText:
+            'Sudah ada data tamu di acara ini. Apa yang ingin Anda lakukan dengan file CSV ini?',
         confirm: ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF782E2F), foregroundColor: Colors.white),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF782E2F),
+            foregroundColor: Colors.white,
+          ),
           onPressed: () {
             Get.back();
             _processCsvImport(clearExisting: true);
@@ -135,7 +197,9 @@ class UsherTamuController extends GetxController {
           child: const Text('Timpa Data Lama'),
         ),
         cancel: OutlinedButton(
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF782E2F)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF782E2F),
+          ),
           onPressed: () {
             Get.back();
             _processCsvImport(clearExisting: false);
@@ -164,7 +228,9 @@ class UsherTamuController extends GetxController {
       isLoading.value = true;
       final file = File(result.files.single.path!);
       final csvString = await file.readAsString(encoding: utf8);
-      final List<List<dynamic>> rows = const CsvToListConverter().convert(csvString);
+      final List<List<dynamic>> rows = const CsvToListConverter().convert(
+        csvString,
+      );
 
       if (rows.isEmpty) {
         Get.snackbar('Error', 'File CSV kosong');
@@ -174,7 +240,9 @@ class UsherTamuController extends GetxController {
 
       // Check header
       int startIndex = 0;
-      final firstCell = rows[0].isNotEmpty ? rows[0][0].toString().toLowerCase().trim() : '';
+      final firstCell = rows[0].isNotEmpty
+          ? rows[0][0].toString().toLowerCase().trim()
+          : '';
       if (['nama', 'name', 'tamu', 'no', 'nomor'].contains(firstCell)) {
         startIndex = 1;
       }
@@ -192,12 +260,14 @@ class UsherTamuController extends GetxController {
           rombongan = int.tryParse(row[1].toString().trim()) ?? 1;
         }
 
-        toInsert.add(UsherTamuModel(
-          idAcara: currentAcara!.id!,
-          nama: nama,
-          rombongan: rombongan,
-          isHadir: false,
-        ));
+        toInsert.add(
+          UsherTamuModel(
+            idAcara: currentAcara!.id!,
+            nama: nama,
+            rombongan: rombongan,
+            isHadir: false,
+          ),
+        );
       }
 
       if (toInsert.isEmpty) {
@@ -209,12 +279,12 @@ class UsherTamuController extends GetxController {
       if (clearExisting) {
         await DbHelper.instance.deleteSemuaTamuByAcara(currentAcara!.id!);
       }
-      
+
       await DbHelper.instance.batchInsertUsherTamu(toInsert);
-      
+
       await loadTamu(currentAcara!);
       Get.snackbar(
-        'Berhasil', 
+        'Berhasil',
         'Berhasil import ${toInsert.length} tamu!',
         backgroundColor: Colors.green,
         colorText: Colors.white,
@@ -252,15 +322,374 @@ class UsherTamuController extends GetxController {
 
       await DbHelper.instance.updateUsherTamuFoto(tamu.id!, permanentPath);
       await loadTamu(currentAcara!);
-      
+
       Get.snackbar(
-        'Berhasil', 
+        'Berhasil',
         'Foto tamu berhasil disimpan!',
         backgroundColor: Colors.green,
         colorText: Colors.white,
       );
     } catch (e) {
       Get.snackbar('Error', 'Gagal mengambil foto: $e');
+    }
+  }
+
+  // --- Bluetooth Printer Logic ---
+
+  Future<void> requestPermissions() async {
+    Map<Permission, PermissionStatus> statuses = await [
+      Permission.bluetooth,
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+      Permission.location,
+    ].request();
+
+    if (statuses.values.any((status) => status.isDenied)) {
+      Get.snackbar(
+        'Izin Ditolak',
+        'Dibutuhkan izin Bluetooth dan Lokasi untuk terhubung ke printer.',
+        backgroundColor: Colors.orange,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  Future<void> getPairedDevices() async {
+    try {
+      await requestPermissions();
+      List<BluetoothDevice> devices = await bluetooth.getBondedDevices();
+      pairedDevices.value = devices;
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal mendapatkan perangkat bluetooth: $e');
+    }
+  }
+
+  Future<void> connectToDevice(BluetoothDevice device) async {
+    try {
+      if (await bluetooth.isConnected == true) {
+        await bluetooth.disconnect();
+      }
+
+      await bluetooth.connect(device);
+
+      isBluetoothConnected.value = true;
+      connectedDeviceName.value = device.name ?? 'Unknown Device';
+
+      Get.snackbar(
+        'Berhasil',
+        'Terhubung dengan ${device.name}',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      isBluetoothConnected.value = false;
+      connectedDeviceName.value = '';
+      Get.snackbar('Error', 'Gagal terhubung ke printer: $e');
+    }
+  }
+
+  Future<void> disconnectBluetooth() async {
+    try {
+      await bluetooth.disconnect();
+      isBluetoothConnected.value = false;
+      connectedDeviceName.value = '';
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal memutus koneksi: $e');
+    }
+  }
+
+  Future<void> printLabelTamu(UsherTamuModel tamu) async {
+    if (!isBluetoothConnected.value) {
+      Get.snackbar(
+        'Printer Offline',
+        'Hubungkan ke printer Bluetooth terlebih dahulu.',
+        backgroundColor: Colors.orange,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    if (currentAcara == null) return;
+
+    try {
+      // Print Custom Params:
+      // Size: 0 (normal), 1 (normal), 2 (medium bold), 3 (large bold), 4 (extra large bold)
+      // Align: 0 (left), 1 (center), 2 (right)
+
+      bluetooth.printCustom("KASIH USHER", 3, 2);
+      bluetooth.printCustom(tamu.nama, 4, 2); // Extra Large Bold for Guest Name
+      bluetooth.printCustom("Rombongan: ${tamu.rombongan} Orang", 1, 2);
+      bluetooth.printCustom(currentAcara!.namaKlien, 1, 2);
+
+      // Bottom margin for 40mm sticker height
+      for (int i = 0; i < 5; i++) {
+        bluetooth.printNewLine();
+      }
+    } catch (e) {
+      Get.snackbar('Print Error', 'Gagal mencetak label: $e');
+    }
+  }
+
+  Future<void> exportPdfReport() async {
+    if (currentAcara == null) return;
+    if (allTamuList.isEmpty) {
+      Get.snackbar('Informasi', 'Tidak ada data tamu untuk diexport.');
+      return;
+    }
+
+    Get.snackbar(
+      'Memproses...',
+      'Membuat dokumen PDF...',
+      backgroundColor: Colors.orange,
+      colorText: Colors.white,
+      showProgressIndicator: true,
+      duration: const Duration(seconds: 2),
+    );
+
+    try {
+      final pdf = pw.Document();
+
+      // Brand colors
+      final primaryColor = PdfColor.fromHex('#782E2F');
+      final creamColor = PdfColor.fromHex('#FFF7E4');
+
+      // Format Date in Indonesian manually
+      String formattedDate = '';
+      try {
+        final date = DateTime.parse(currentAcara!.tanggal);
+        final days = [
+          'Senin',
+          'Selasa',
+          'Rabu',
+          'Kamis',
+          'Jumat',
+          'Sabtu',
+          'Minggu',
+        ];
+        final months = [
+          'Januari',
+          'Februari',
+          'Maret',
+          'April',
+          'Mei',
+          'Juni',
+          'Juli',
+          'Agustus',
+          'September',
+          'Oktober',
+          'November',
+          'Desember',
+        ];
+        formattedDate =
+            '${days[date.weekday - 1]}, ${date.day.toString().padLeft(2, '0')} ${months[date.month - 1]} ${date.year}';
+      } catch (e) {
+        formattedDate = DateFormat(
+          'EEEE, dd MMMM yyyy',
+        ).format(DateTime.parse(currentAcara!.tanggal));
+      }
+
+      // Sort guest list: earliest arrival first, empty/null jamHadir at the bottom
+      final sortedTamuList = List<UsherTamuModel>.from(allTamuList);
+      sortedTamuList.sort((a, b) {
+        if (a.waktuKehadiran == null && b.waktuKehadiran == null) return 0;
+        if (a.waktuKehadiran == null) return 1;
+        if (b.waktuKehadiran == null) return -1;
+        return a.waktuKehadiran!.compareTo(b.waktuKehadiran!);
+      });
+
+      // Load Kasih Usher logo for watermark
+      final ByteData imageByteData = await rootBundle.load(
+        'assets/images/logo_kasih-usher.png',
+      );
+      final Uint8List imageUint8List = imageByteData.buffer.asUint8List();
+      final logoImage = pw.MemoryImage(imageUint8List);
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageTheme: pw.PageTheme(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(32),
+            buildForeground: (pw.Context context) {
+              return pw.Center(
+                child: pw.Opacity(
+                  opacity: 0.15, // Low opacity so table text is completely readable
+                  child: pw.Image(logoImage, width: 300),
+                ),
+              );
+            },
+          ),
+          build: (pw.Context context) {
+            return [
+              // Header
+              pw.Center(
+                child: pw.Text(
+                  'Buku Tamu Digital',
+                  style: pw.TextStyle(
+                    fontSize: 28,
+                    fontWeight: pw.FontWeight.bold,
+                    color: primaryColor,
+                  ),
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Center(
+                child: pw.Text(
+                  'by Kasih Usher',
+                  style: pw.TextStyle(
+                    fontSize: 12,
+                    fontStyle: pw.FontStyle.italic,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ),
+              pw.SizedBox(height: 16),
+              pw.Divider(color: primaryColor, thickness: 2),
+              pw.SizedBox(height: 16),
+
+              // Event Info
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'Wedding of: ${currentAcara!.namaKlien}',
+                        style: pw.TextStyle(
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        'Tanggal: $formattedDate',
+                        style: const pw.TextStyle(fontSize: 12),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        'Tempat: ${currentAcara!.tempat}',
+                        style: const pw.TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+
+                  // Stats Box
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: primaryColor),
+                      borderRadius: const pw.BorderRadius.all(
+                        pw.Radius.circular(4),
+                      ),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      children: [
+                        pw.Text(
+                          'Total Tamu: $totalTamu',
+                          style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                        ),
+                        pw.Text(
+                          'Hadir: $totalHadir',
+                          style: const pw.TextStyle(color: PdfColors.green),
+                        ),
+                        pw.Text(
+                          'Belum Hadir: $totalBelumHadir',
+                          style: const pw.TextStyle(color: PdfColors.red),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 24),
+
+              // Table
+              pw.TableHelper.fromTextArray(
+                headers: [
+                  'No',
+                  'Nama Tamu',
+                  'Rombongan',
+                  'Status',
+                  'Jam Hadir',
+                ],
+                data: List<List<String>>.generate(sortedTamuList.length, (
+                  index,
+                ) {
+                  final tamu = sortedTamuList[index];
+                  final statusStr = tamu.isHadir ? 'Hadir' : 'Belum';
+                  final jamHadir = tamu.waktuKehadiran != null
+                      ? DateFormat('HH:mm').format(tamu.waktuKehadiran!)
+                      : '-';
+                  return [
+                    '${index + 1}',
+                    tamu.nama,
+                    '${tamu.rombongan}',
+                    statusStr,
+                    jamHadir,
+                  ];
+                }),
+                headerStyle: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+                headerDecoration: pw.BoxDecoration(color: primaryColor),
+                rowDecoration: pw.BoxDecoration(
+                  border: pw.Border(
+                    bottom: pw.BorderSide(color: PdfColors.grey300, width: .5),
+                  ),
+                ),
+                cellAlignment: pw.Alignment.centerLeft,
+                cellStyle: const pw.TextStyle(fontSize: 10),
+                cellAlignments: {
+                  0: pw.Alignment.center,
+                  2: pw.Alignment.center,
+                  3: pw.Alignment.center,
+                  4: pw.Alignment.center,
+                },
+                oddRowDecoration: pw.BoxDecoration(color: creamColor),
+              ),
+            ];
+          },
+        ),
+      );
+
+      final pdfBytes = await pdf.save();
+
+      await Printing.sharePdf(
+        bytes: pdfBytes,
+        filename:
+            'Laporan_Kasih_Usher_${currentAcara!.namaKlien.replaceAll(" ", "_")}.pdf',
+      );
+
+      await DbHelper.instance.updateStatusPdf(currentAcara!.id!);
+
+      // Update local state to reflect change immediately if UsherAcaraController is loaded
+      if (Get.isRegistered<npt_mobile_usher_acara.UsherAcaraController>()) {
+        final acaraCtrl =
+            Get.find<npt_mobile_usher_acara.UsherAcaraController>();
+        final index = acaraCtrl.usherAcaraList.indexWhere(
+          (a) => a.id == currentAcara!.id,
+        );
+        if (index != -1) {
+          final acara = acaraCtrl.usherAcaraList[index];
+          acaraCtrl.usherAcaraList[index] = UsherAcaraModel(
+            id: acara.id,
+            namaKlien: acara.namaKlien,
+            tanggal: acara.tanggal,
+            tempat: acara.tempat,
+            statusPdf: true,
+          );
+        }
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Gagal membuat PDF: $e',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     }
   }
 }
