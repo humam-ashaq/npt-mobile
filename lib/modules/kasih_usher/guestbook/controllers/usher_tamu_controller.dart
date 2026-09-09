@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
@@ -398,8 +399,11 @@ class UsherTamuController extends GetxController {
     }
   }
 
-  Future<void> printLabelTamu(UsherTamuModel tamu) async {
-    if (!isBluetoothConnected.value) {
+  Future<void> calibrateNewRoll() async {
+    bool? isConnected = await bluetooth.isConnected;
+    if (isConnected != true) {
+      isBluetoothConnected.value = false;
+      connectedDeviceName.value = '';
       Get.snackbar(
         'Printer Offline',
         'Hubungkan ke printer Bluetooth terlebih dahulu.',
@@ -409,24 +413,127 @@ class UsherTamuController extends GetxController {
       return;
     }
 
+    try {
+      // Feed paper to align tear bar with printhead gap
+      // 120 dots = 15mm.
+      int calibrationDots = 150;
+
+      List<int> bytes = [];
+      bytes += [0x1B, 0x4A, calibrationDots]; // ESC J n
+
+      bluetooth.writeBytes(Uint8List.fromList(bytes));
+
+      Get.snackbar('Kalibrasi Berhasil', 'Kertas telah disejajarkan.');
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal kalibrasi kertas: $e');
+    }
+  }
+
+  Future<void> printLabelTamu(UsherTamuModel tamu) async {
+    // Hardware-level connection check to prevent stale state Broken Pipe errors
+    bool? isConnected = await bluetooth.isConnected;
+    if (isConnected != true) {
+      isBluetoothConnected.value = false;
+      connectedDeviceName.value = '';
+      Get.snackbar(
+        'Printer Terputus',
+        'Koneksi ke printer hilang. Silakan hubungkan kembali.',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
     if (currentAcara == null) return;
 
     try {
-      // Print Custom Params:
-      // Size: 0 (normal), 1 (normal), 2 (medium bold), 3 (large bold), 4 (extra large bold)
-      // Align: 0 (left), 1 (center), 2 (right)
+      // 1. Initialize Generator with standard 80mm profile
+      final profile = await CapabilityProfile.load();
+      final generator = Generator(PaperSize.mm80, profile);
+      List<int> bytes = [];
 
-      bluetooth.printCustom("KASIH USHER", 3, 2);
-      bluetooth.printCustom(tamu.nama, 4, 2); // Extra Large Bold for Guest Name
-      bluetooth.printCustom("Rombongan: ${tamu.rombongan} Orang", 1, 2);
-      bluetooth.printCustom(currentAcara!.namaKlien, 1, 2);
+      // Clear printer buffer
+      bytes += generator.reset();
 
-      // Bottom margin for 40mm sticker height
-      for (int i = 0; i < 5; i++) {
-        bluetooth.printNewLine();
+      // --- Static Vertical Calibration ---
+      // Baseline total padding reduced from 166 to 142 because Size 2 text is taller.
+      // The user will calibrate this number slightly.
+      int totalPaddingDots = 170;
+      int topMarginDots = 30;
+      int bottomMarginDots = totalPaddingDots - topMarginDots;
+
+      if (topMarginDots > 0) {
+        bytes += [0x1B, 0x4A, topMarginDots]; // ESC J n
       }
+
+      // For normal text (Size 1)
+      String padNormal(String text) {
+        const int leftEmptyChars = 13; // 22mm gap
+        const int paperWidthChars = 35; // 58mm paper
+        int paddingInside = (paperWidthChars - text.length) ~/ 2;
+        return (' ' *
+                (leftEmptyChars + (paddingInside > 0 ? paddingInside : 0))) +
+            text;
+      }
+
+      // For double-width text (Size 2)
+      String padSize2(String text) {
+        const int leftEmptyChars = 6; // 6 double-spaces ~ 22mm gap
+        const int paperWidthChars = 17; // 17 double-chars ~ 58mm paper
+        int paddingInside = (paperWidthChars - text.length) ~/ 2;
+        return (' ' *
+                (leftEmptyChars + (paddingInside > 0 ? paddingInside : 0))) +
+            text;
+      }
+
+      // Text Lines (Standard Font A, NOT Font B)
+      bytes += generator.text(
+        padNormal('KASIH USHER'),
+        styles: const PosStyles(align: PosAlign.left),
+      );
+      bytes += generator.text(
+        padSize2(tamu.nama),
+        styles: const PosStyles(
+          align: PosAlign.left,
+          height: PosTextSize.size2,
+          width: PosTextSize.size2,
+        ),
+      );
+      bytes += generator.text(
+        padNormal("Rombongan: ${tamu.rombongan} Orang"),
+        styles: const PosStyles(align: PosAlign.left),
+      );
+
+      // Event Name with Size 2
+      bytes += generator.text(
+        padSize2(currentAcara!.namaKlien),
+        styles: const PosStyles(
+          align: PosAlign.center,
+          height: PosTextSize.size2,
+          width: PosTextSize.size2,
+        ),
+      );
+
+      if (bottomMarginDots > 0) {
+        bytes += [0x1B, 0x4A, bottomMarginDots]; // ESC J n
+      }
+
+      // 3. Send raw bytes to printer
+      bluetooth.writeBytes(Uint8List.fromList(bytes));
     } catch (e) {
-      Get.snackbar('Print Error', 'Gagal mencetak label: $e');
+      if (e.toString().contains("Broken pipe") ||
+          e.toString().contains("not connected")) {
+        isBluetoothConnected.value = false;
+        connectedDeviceName.value = '';
+        Get.snackbar(
+          'Printer Terputus',
+          'Koneksi hilang saat mencetak (Broken Pipe). Silakan hubungkan kembali.',
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar('Print Error', 'Gagal mencetak label: $e');
+      }
     }
   }
 
@@ -512,7 +619,8 @@ class UsherTamuController extends GetxController {
             buildForeground: (pw.Context context) {
               return pw.Center(
                 child: pw.Opacity(
-                  opacity: 0.15, // Low opacity so table text is completely readable
+                  opacity:
+                      0.15, // Low opacity so table text is completely readable
                   child: pw.Image(logoImage, width: 300),
                 ),
               );
@@ -605,50 +713,169 @@ class UsherTamuController extends GetxController {
               ),
               pw.SizedBox(height: 24),
 
-              // Table
-              pw.TableHelper.fromTextArray(
-                headers: [
-                  'No',
-                  'Nama Tamu',
-                  'Rombongan',
-                  'Status',
-                  'Jam Hadir',
-                ],
-                data: List<List<String>>.generate(sortedTamuList.length, (
-                  index,
-                ) {
-                  final tamu = sortedTamuList[index];
-                  final statusStr = tamu.isHadir ? 'Hadir' : 'Belum';
-                  final jamHadir = tamu.waktuKehadiran != null
-                      ? DateFormat('HH:mm').format(tamu.waktuKehadiran!)
-                      : '-';
-                  return [
-                    '${index + 1}',
-                    tamu.nama,
-                    '${tamu.rombongan}',
-                    statusStr,
-                    jamHadir,
-                  ];
-                }),
-                headerStyle: pw.TextStyle(
-                  color: PdfColors.white,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-                headerDecoration: pw.BoxDecoration(color: primaryColor),
-                rowDecoration: pw.BoxDecoration(
-                  border: pw.Border(
-                    bottom: pw.BorderSide(color: PdfColors.grey300, width: .5),
-                  ),
-                ),
-                cellAlignment: pw.Alignment.centerLeft,
-                cellStyle: const pw.TextStyle(fontSize: 10),
-                cellAlignments: {
-                  0: pw.Alignment.center,
-                  2: pw.Alignment.center,
-                  3: pw.Alignment.center,
-                  4: pw.Alignment.center,
+              // Table with Photo Thumbnails
+              pw.Table(
+                border: null,
+                columnWidths: {
+                  0: const pw.FixedColumnWidth(30), // No
+                  1: const pw.FixedColumnWidth(45), // Foto
+                  2: const pw.FlexColumnWidth(3), // Nama Tamu
+                  3: const pw.FixedColumnWidth(60), // Rombongan
+                  4: const pw.FixedColumnWidth(50), // Status
+                  5: const pw.FixedColumnWidth(55), // Jam Hadir
                 },
-                oddRowDecoration: pw.BoxDecoration(color: creamColor),
+                children: [
+                  // Header Row
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: primaryColor),
+                    verticalAlignment: pw.TableCellVerticalAlignment.middle,
+                    children: [
+                      for (final header in [
+                        'No',
+                        'Foto',
+                        'Nama Tamu',
+                        'Romb.',
+                        'Status',
+                        'Jam',
+                      ])
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: pw.Text(
+                            header,
+                            style: pw.TextStyle(
+                              color: PdfColors.white,
+                              fontWeight: pw.FontWeight.bold,
+                              fontSize: 9,
+                            ),
+                            textAlign: pw.TextAlign.center,
+                          ),
+                        ),
+                    ],
+                  ),
+                  // Data Rows
+                  ...List<pw.TableRow>.generate(sortedTamuList.length, (index) {
+                    final tamu = sortedTamuList[index];
+                    final statusStr = tamu.isHadir ? 'Hadir' : 'Belum';
+                    final jamHadir = tamu.waktuKehadiran != null
+                        ? DateFormat('HH:mm').format(tamu.waktuKehadiran!)
+                        : '-';
+                    final isOdd = index % 2 == 1;
+
+                    // Load photo synchronously if available
+                    pw.Widget fotoWidget;
+                    if (tamu.fotoPath != null &&
+                        File(tamu.fotoPath!).existsSync()) {
+                      try {
+                        final imageBytes = File(
+                          tamu.fotoPath!,
+                        ).readAsBytesSync();
+                        final memoryImage = pw.MemoryImage(imageBytes);
+                        fotoWidget = pw.Container(
+                          width: 36,
+                          height: 36,
+                          child: pw.ClipRRect(
+                            horizontalRadius: 4,
+                            verticalRadius: 4,
+                            child: pw.Image(memoryImage, fit: pw.BoxFit.cover),
+                          ),
+                        );
+                      } catch (_) {
+                        fotoWidget = pw.Center(
+                          child: pw.Text(
+                            '-',
+                            style: const pw.TextStyle(fontSize: 10),
+                          ),
+                        );
+                      }
+                    } else {
+                      fotoWidget = pw.Center(
+                        child: pw.Text(
+                          '-',
+                          style: const pw.TextStyle(fontSize: 10),
+                        ),
+                      );
+                    }
+
+                    return pw.TableRow(
+                      decoration: pw.BoxDecoration(
+                        color: isOdd ? creamColor : null,
+                        border: const pw.Border(
+                          bottom: pw.BorderSide(
+                            color: PdfColors.grey300,
+                            width: .5,
+                          ),
+                        ),
+                      ),
+                      verticalAlignment: pw.TableCellVerticalAlignment.middle,
+                      children: [
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: pw.Text(
+                            '${index + 1}',
+                            style: const pw.TextStyle(fontSize: 10),
+                            textAlign: pw.TextAlign.center,
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 4,
+                          ),
+                          child: fotoWidget,
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: pw.Text(
+                            tamu.nama,
+                            style: const pw.TextStyle(fontSize: 10),
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: pw.Text(
+                            '${tamu.rombongan}',
+                            style: const pw.TextStyle(fontSize: 10),
+                            textAlign: pw.TextAlign.center,
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: pw.Text(
+                            statusStr,
+                            style: const pw.TextStyle(fontSize: 10),
+                            textAlign: pw.TextAlign.center,
+                          ),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: pw.Text(
+                            jamHadir,
+                            style: const pw.TextStyle(fontSize: 10),
+                            textAlign: pw.TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ],
               ),
             ];
           },

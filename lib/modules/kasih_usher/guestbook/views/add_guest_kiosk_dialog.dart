@@ -94,7 +94,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
 
       _cameraController = CameraController(
         selectedCamera,
-        ResolutionPreset.medium, // 720p is good for fast processing
+        ResolutionPreset.low, // Minimum resolution to save RAM and PDF size
         enableAudio: false,
       );
 
@@ -213,6 +213,12 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     final key = event.logicalKey;
+    final isAltPressed = HardwareKeyboard.instance.isAltPressed;
+
+    if (key == LogicalKeyboardKey.escape || (isAltPressed && key == LogicalKeyboardKey.arrowLeft)) {
+      Navigator.of(context).pop();
+      return KeyEventResult.handled;
+    }
 
     switch (_currentStep) {
       case KioskDialogStep.nameInput:
@@ -531,6 +537,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
         _currentStep == KioskDialogStep.photoConfirm;
 
     return Focus(
+      autofocus: true,
       focusNode: _dialogFocus,
       onKeyEvent: (node, event) => _handleKeyEvent(event),
       child: Dialog(

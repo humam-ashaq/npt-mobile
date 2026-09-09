@@ -31,6 +31,13 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     acara = Get.arguments as UsherAcaraModel;
     controller.loadTamu(acara);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchFocusNode.requestFocus();
+      Future.delayed(const Duration(milliseconds: 150), () {
+        SystemChannels.textInput.invokeMethod('TextInput.hide');
+      });
+    });
   }
 
   @override
@@ -43,11 +50,34 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
   String _formatDateIndo(String dateString) {
     try {
       final date = DateTime.parse(dateString);
-      final days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-      final months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      final days = [
+        'Senin',
+        'Selasa',
+        'Rabu',
+        'Kamis',
+        'Jumat',
+        'Sabtu',
+        'Minggu',
+      ];
+      final months = [
+        'Januari',
+        'Februari',
+        'Maret',
+        'April',
+        'Mei',
+        'Juni',
+        'Juli',
+        'Agustus',
+        'September',
+        'Oktober',
+        'November',
+        'Desember',
+      ];
       return '${days[date.weekday - 1]}, ${date.day.toString().padLeft(2, '0')} ${months[date.month - 1]} ${date.year}';
     } catch (e) {
-      return DateFormat('EEEE, dd MMMM yyyy').format(DateTime.parse(dateString));
+      return DateFormat(
+        'EEEE, dd MMMM yyyy',
+      ).format(DateTime.parse(dateString));
     }
   }
 
@@ -266,97 +296,115 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(top: 8, bottom: 8),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
+        return Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent) {
+              final isAltPressed = HardwareKeyboard.instance.isAltPressed;
+              final isEscape = event.logicalKey == LogicalKeyboardKey.escape;
+              final isAltLeft =
+                  isAltPressed &&
+                  event.logicalKey == LogicalKeyboardKey.arrowLeft;
+
+              if (isEscape || isAltLeft) {
+                Navigator.of(context).pop();
+                return KeyEventResult.handled;
+              }
+            }
+            return KeyEventResult.ignored;
+          },
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 8, bottom: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              ),
-              ListTile(
-                leading: Icon(
-                  tamu.isHadir ? Icons.cancel : Icons.check_box,
-                  color: tamu.isHadir ? Colors.orange : Colors.green,
+                ListTile(
+                  leading: Icon(
+                    tamu.isHadir ? Icons.cancel : Icons.check_box,
+                    color: tamu.isHadir ? Colors.orange : Colors.green,
+                  ),
+                  title: Text(
+                    tamu.isHadir ? 'Batalkan Kehadiran' : 'Check-in Kehadiran',
+                  ),
+                  onTap: () {
+                    Get.back(); // close options sheet
+                    if (!tamu.isHadir) {
+                      controller.updateStatusHadir(tamu.id!, true);
+                    } else {
+                      Get.defaultDialog(
+                        title: 'Batalkan Kehadiran',
+                        middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
+                        textConfirm: 'Ya',
+                        textCancel: 'Tidak',
+                        confirmTextColor: brandCream,
+                        buttonColor: brandMaroon,
+                        cancelTextColor: brandMaroon,
+                        onConfirm: () {
+                          controller.updateStatusHadir(tamu.id!, false);
+                          Get.back();
+                        },
+                      );
+                    }
+                  },
                 ),
-                title: Text(
-                  tamu.isHadir ? 'Batalkan Kehadiran' : 'Check-in Kehadiran',
+                ListTile(
+                  leading: const Icon(Icons.print, color: Colors.blueGrey),
+                  title: const Text('Print Label'),
+                  onTap: () {
+                    Get.back();
+                    controller.printLabelTamu(tamu);
+                  },
                 ),
-                onTap: () {
-                  Get.back(); // close options sheet
-                  if (!tamu.isHadir) {
-                    controller.updateStatusHadir(tamu.id!, true);
-                  } else {
+                ListTile(
+                  leading: const Icon(Icons.camera_alt, color: Colors.purple),
+                  title: const Text('Ambil / Ubah Foto'),
+                  onTap: () {
+                    Get.back();
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) => AddGuestKioskDialog(existingTamu: tamu),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit, color: Colors.blue),
+                  title: const Text('Edit Tamu'),
+                  onTap: () {
+                    Get.back(); // close options sheet
+                    _showGuestForm(context, tamu: tamu);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete, color: Colors.red),
+                  title: const Text('Hapus Tamu'),
+                  onTap: () {
+                    Get.back(); // close options sheet
                     Get.defaultDialog(
-                      title: 'Batalkan Kehadiran',
-                      middleText: 'Batalkan status hadir untuk ${tamu.nama}?',
-                      textConfirm: 'Ya',
-                      textCancel: 'Tidak',
-                      confirmTextColor: brandCream,
+                      title: 'Hapus Tamu',
+                      middleText: 'Yakin menghapus ${tamu.nama}?',
+                      textConfirm: 'Hapus',
+                      textCancel: 'Batal',
+                      confirmTextColor: Colors.white,
                       buttonColor: brandMaroon,
                       cancelTextColor: brandMaroon,
                       onConfirm: () {
-                        controller.updateStatusHadir(tamu.id!, false);
+                        controller.deleteTamu(tamu.id!);
                         Get.back();
                       },
                     );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.print, color: Colors.blueGrey),
-                title: const Text('Print Label'),
-                onTap: () {
-                  Get.back();
-                  controller.printLabelTamu(tamu);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.camera_alt, color: Colors.purple),
-                title: const Text('Ambil / Ubah Foto'),
-                onTap: () {
-                  Get.back();
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (_) => AddGuestKioskDialog(existingTamu: tamu),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.edit, color: Colors.blue),
-                title: const Text('Edit Tamu'),
-                onTap: () {
-                  Get.back(); // close options sheet
-                  _showGuestForm(context, tamu: tamu);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete, color: Colors.red),
-                title: const Text('Hapus Tamu'),
-                onTap: () {
-                  Get.back(); // close options sheet
-                  Get.defaultDialog(
-                    title: 'Hapus Tamu',
-                    middleText: 'Yakin menghapus ${tamu.nama}?',
-                    textConfirm: 'Hapus',
-                    textCancel: 'Batal',
-                    confirmTextColor: Colors.white,
-                    buttonColor: brandMaroon,
-                    cancelTextColor: brandMaroon,
-                    onConfirm: () {
-                      controller.deleteTamu(tamu.id!);
-                      Get.back();
-                    },
-                  );
-                },
-              ),
-            ],
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -640,7 +688,7 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                         ),
                         child: TextField(
                           focusNode: _searchFocusNode,
-                          autofocus: true,
+                          autofocus: false,
                           style: const TextStyle(fontSize: 16),
                           decoration: InputDecoration(
                             hintText: 'Cari nama tamu...',

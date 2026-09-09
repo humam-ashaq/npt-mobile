@@ -268,11 +268,29 @@ class UsherAcaraPage extends StatelessWidget {
                     label: const Text('Refresh'),
                   ),
                 ),
-                Obx(() {
-                  if (controller.isBluetoothConnected.value) {
-                    return Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
-                      child: Expanded(
+              ],
+            ),
+            Obx(() {
+              if (controller.isBluetoothConnected.value) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue.shade100,
+                            foregroundColor: Colors.blue.shade900,
+                          ),
+                          onPressed: () {
+                            controller.calibrateNewRoll();
+                          },
+                          icon: const Icon(Icons.settings_ethernet),
+                          label: const Text('Kalibrasi Kertas'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red.shade100,
@@ -286,12 +304,12 @@ class UsherAcaraPage extends StatelessWidget {
                           label: const Text('Disconnect'),
                         ),
                       ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                }),
-              ],
-            ),
+                    ],
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            }),
             const SizedBox(height: 16),
             const Align(
               alignment: Alignment.centerLeft,
