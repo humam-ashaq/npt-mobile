@@ -7,6 +7,7 @@ import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_mode
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_tamu_model.dart';
 import 'package:flutter/services.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/views/add_guest_kiosk_dialog.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/views/printer_settings_dialog.dart';
 
 class UsherTamuPage extends StatefulWidget {
   const UsherTamuPage({Key? key}) : super(key: key);
@@ -29,6 +30,7 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     acara = Get.arguments as UsherAcaraModel;
     controller.loadTamu(acara);
 
@@ -42,9 +44,27 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      if (HardwareKeyboard.instance.isControlPressed &&
+          event.logicalKey == LogicalKeyboardKey.keyN) {
+        if (Get.isDialogOpen != true) {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const AddGuestKioskDialog(),
+          );
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   String _formatDateIndo(String dateString) {
@@ -105,6 +125,7 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
     final rombonganCtrl = TextEditingController(
       text: tamu?.rombongan.toString() ?? '1',
     );
+    String selectedCategory = tamu?.guestCategory ?? 'Reguler';
 
     showModalBottomSheet(
       context: context,
@@ -112,177 +133,242 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            left: 24,
-            right: 24,
-            top: 8,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 4, bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                Text(
-                  isEdit ? 'Edit Tamu' : 'Tambah Tamu Baru',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: brandMaroon,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: namaCtrl,
-                  decoration: _inputDecoration('Nama Tamu'),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: rombonganCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: _inputDecoration('Jumlah Rombongan'),
-                ),
-                const SizedBox(height: 24),
-                if (isEdit) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: brandMaroon,
-                        foregroundColor: brandCream,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () {
-                        if (namaCtrl.text.trim().isEmpty) {
-                          Get.snackbar(
-                            'Error',
-                            'Nama tidak boleh kosong',
-                            backgroundColor: brandCream,
-                            colorText: brandMaroon,
-                          );
-                          return;
-                        }
-                        int rombongan = int.tryParse(rombonganCtrl.text) ?? 1;
-                        if (rombongan < 1) rombongan = 1;
-
-                        controller.updateTamuData(
-                          tamu.id!,
-                          namaCtrl.text.trim(),
-                          rombongan,
-                        );
-                        Get.back();
-                      },
-                      child: const Text(
-                        'Simpan Perubahan',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+        return StatefulBuilder(
+          builder: (bottomSheetContext, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                left: 24,
+                right: 24,
+                top: 8,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 4, bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                  ),
-                ] else ...[
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: brandMaroon,
-                        foregroundColor: brandCream,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () {
-                        if (namaCtrl.text.trim().isEmpty) {
-                          Get.snackbar(
-                            'Error',
-                            'Nama tidak boleh kosong',
-                            backgroundColor: brandCream,
-                            colorText: brandMaroon,
-                          );
-                          return;
-                        }
-                        int rombongan = int.tryParse(rombonganCtrl.text) ?? 1;
-                        if (rombongan < 1) rombongan = 1;
-
-                        controller.addTamuOnTheSpot(
-                          namaCtrl.text.trim(),
-                          rombongan,
-                        );
-                        Get.back();
-                      },
-                      child: const Text(
-                        'Simpan & Check-in',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                    Text(
+                      isEdit ? 'Edit Tamu' : 'Tambah Tamu Baru',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: brandMaroon,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: brandMaroon,
-                        side: const BorderSide(color: brandMaroon, width: 2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: namaCtrl,
+                      decoration: _inputDecoration('Nama Tamu'),
+                      autofocus: true,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: rombonganCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: _inputDecoration('Jumlah Rombongan'),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
-                      onPressed: () {
-                        if (namaCtrl.text.trim().isEmpty) {
-                          Get.snackbar(
-                            'Error',
-                            'Nama tidak boleh kosong',
-                            backgroundColor: brandCream,
-                            colorText: brandMaroon,
-                          );
-                          return;
-                        }
-                        int rombongan = int.tryParse(rombonganCtrl.text) ?? 1;
-                        if (rombongan < 1) rombongan = 1;
-
-                        controller.addTamuWithoutCheckIn(
-                          namaCtrl.text.trim(),
-                          rombongan,
-                        );
-                        Get.back();
-                      },
-                      child: const Text(
-                        'Simpan Saja',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Kategori Tamu',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: brandMaroon,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: ['Reguler', 'VIP', 'Nitip'].map((cat) {
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Radio<String>(
+                                    value: cat,
+                                    groupValue: selectedCategory,
+                                    activeColor: brandMaroon,
+                                    onChanged: (val) {
+                                      if (val != null) {
+                                        setModalState(() {
+                                          selectedCategory = val;
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  Text(
+                                    cat,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
+                    const SizedBox(height: 24),
+                    if (isEdit) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: brandMaroon,
+                            foregroundColor: brandCream,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () {
+                            if (namaCtrl.text.trim().isEmpty) {
+                              Get.snackbar(
+                                'Error',
+                                'Nama tidak boleh kosong',
+                                backgroundColor: brandCream,
+                                colorText: brandMaroon,
+                              );
+                              return;
+                            }
+                            int rombongan =
+                                int.tryParse(rombonganCtrl.text) ?? 1;
+                            if (rombongan < 1) rombongan = 1;
+
+                            controller.updateTamuData(
+                              tamu.id!,
+                              namaCtrl.text.trim(),
+                              rombongan,
+                              guestCategory: selectedCategory,
+                            );
+                            Get.back();
+                          },
+                          child: const Text(
+                            'Simpan Perubahan',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: brandMaroon,
+                            foregroundColor: brandCream,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () {
+                            if (namaCtrl.text.trim().isEmpty) {
+                              Get.snackbar(
+                                'Error',
+                                'Nama tidak boleh kosong',
+                                backgroundColor: brandCream,
+                                colorText: brandMaroon,
+                              );
+                              return;
+                            }
+                            int rombongan =
+                                int.tryParse(rombonganCtrl.text) ?? 1;
+                            if (rombongan < 1) rombongan = 1;
+
+                            controller.addTamuOnTheSpot(
+                              namaCtrl.text.trim(),
+                              rombongan,
+                              guestCategory: selectedCategory,
+                            );
+                            Get.back();
+                          },
+                          child: const Text(
+                            'Simpan & Check-in',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: brandMaroon,
+                            side: const BorderSide(
+                              color: brandMaroon,
+                              width: 2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () {
+                            if (namaCtrl.text.trim().isEmpty) {
+                              Get.snackbar(
+                                'Error',
+                                'Nama tidak boleh kosong',
+                                backgroundColor: brandCream,
+                                colorText: brandMaroon,
+                              );
+                              return;
+                            }
+                            int rombongan =
+                                int.tryParse(rombonganCtrl.text) ?? 1;
+                            if (rombongan < 1) rombongan = 1;
+
+                            controller.addTamuWithoutCheckIn(
+                              namaCtrl.text.trim(),
+                              rombongan,
+                              guestCategory: selectedCategory,
+                            );
+                            Get.back();
+                          },
+                          child: const Text(
+                            'Simpan Saja',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -363,18 +449,19 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                     controller.printLabelTamu(tamu);
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.camera_alt, color: Colors.purple),
-                  title: const Text('Ambil / Ubah Foto'),
-                  onTap: () {
-                    Get.back();
-                    showDialog(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (_) => AddGuestKioskDialog(existingTamu: tamu),
-                    );
-                  },
-                ),
+                if (acara.usePhoto)
+                  ListTile(
+                    leading: const Icon(Icons.camera_alt, color: Colors.purple),
+                    title: const Text('Ambil / Ubah Foto'),
+                    onTap: () {
+                      Get.back();
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => AddGuestKioskDialog(existingTamu: tamu),
+                      );
+                    },
+                  ),
                 ListTile(
                   leading: const Icon(Icons.edit, color: Colors.blue),
                   title: const Text('Edit Tamu'),
@@ -411,53 +498,16 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
     );
   }
 
-  Widget _buildStatBadge(String label, String value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: color,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w600,
-              fontSize: 10,
-              letterSpacing: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Shortcuts(
-      shortcuts: <LogicalKeySet, Intent>{
+      shortcuts: <ShortcutActivator, Intent>{
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            const SearchIntent(),
         LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyF):
             const SearchIntent(),
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+            const AddGuestIntent(),
         LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyN):
             const AddGuestIntent(),
       },
@@ -471,16 +521,21 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
           ),
           AddGuestIntent: CallbackAction<AddGuestIntent>(
             onInvoke: (AddGuestIntent intent) {
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => const AddGuestKioskDialog(),
-              );
+              if (Get.isDialogOpen != true) {
+                showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => const AddGuestKioskDialog(),
+                );
+              }
               return null;
             },
           ),
         },
-        child: PopScope(
+        child: Focus(
+          autofocus: true,
+          canRequestFocus: true,
+          child: PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, result) async {
             if (didPop) return;
@@ -534,19 +589,35 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Image.asset(
-                    'assets/images/logo_kasih-usher.png',
-                    height: 44,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Text(
-                        'Kasih Usher',
-                        style: TextStyle(
-                          color: brandMaroon,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 20,
-                        ),
+                  InkWell(
+                    canRequestFocus: false,
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => const PrinterSettingsDialog(),
                       );
                     },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 4,
+                      ),
+                      child: Image.asset(
+                        'assets/images/logo_kasih-usher.png',
+                        height: 44,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Text(
+                            'Kasih Usher',
+                            style: TextStyle(
+                              color: brandMaroon,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                   Column(
                     mainAxisSize: MainAxisSize.min,
@@ -582,9 +653,9 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                   children: [
                     // Elegant Header Stats (Floating Invitation Card)
                     Container(
-                      margin: const EdgeInsets.all(16.0),
+                      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                       padding: const EdgeInsets.symmetric(
-                        vertical: 20,
+                        vertical: 14,
                         horizontal: 16,
                       ),
                       decoration: BoxDecoration(
@@ -617,7 +688,7 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                           Text(
                             acara.namaKlien,
                             style: const TextStyle(
-                              fontSize: 32,
+                              fontSize: 30,
                               fontWeight: FontWeight.w900,
                               color: brandCream,
                               letterSpacing: 1.5,
@@ -625,12 +696,12 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             _formatDateIndo(acara.tanggal),
                             style: TextStyle(
                               color: brandCream.withValues(alpha: 0.9),
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 0.5,
                             ),
@@ -641,32 +712,67 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                             acara.tempat,
                             style: TextStyle(
                               color: brandCream.withValues(alpha: 0.8),
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 10),
                           Obx(
-                            () => Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                _buildStatBadge(
-                                  'Total',
-                                  '${controller.totalTamu}',
-                                  brandMaroon,
+                            () => Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 6,
                                 ),
-                                _buildStatBadge(
-                                  'Hadir',
-                                  '${controller.totalHadir}',
-                                  Colors.green.shade700,
+                                decoration: BoxDecoration(
+                                  color: brandCream,
+                                  borderRadius: BorderRadius.circular(24),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.12),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
-                                _buildStatBadge(
-                                  'Belum',
-                                  '${controller.totalBelumHadir}',
-                                  Colors.orange.shade700,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.people_alt_rounded,
+                                      size: 16,
+                                      color: brandMaroon.withValues(alpha: 0.85),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Total Hadir',
+                                      style: TextStyle(
+                                        color: brandMaroon.withValues(alpha: 0.9),
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      height: 16,
+                                      width: 1,
+                                      color: brandMaroon.withValues(alpha: 0.2),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      '${controller.totalHadir}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.green.shade800,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
@@ -675,7 +781,7 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
 
                     // Premium Search Bar
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
                       child: Container(
                         decoration: BoxDecoration(
                           boxShadow: [
@@ -850,16 +956,20 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                                           child: Row(
                                             children: [
                                               GestureDetector(
-                                                onTap: () {
-                                                  showDialog(
-                                                    context: context,
-                                                    barrierDismissible: false,
-                                                    builder: (_) =>
-                                                        AddGuestKioskDialog(
-                                                          existingTamu: tamu,
-                                                        ),
-                                                  );
-                                                },
+                                                onTap: acara.usePhoto
+                                                    ? () {
+                                                        showDialog(
+                                                          context: context,
+                                                          barrierDismissible:
+                                                              false,
+                                                          builder: (_) =>
+                                                              AddGuestKioskDialog(
+                                                                existingTamu:
+                                                                    tamu,
+                                                              ),
+                                                        );
+                                                      }
+                                                    : null,
                                                 child: Stack(
                                                   children: [
                                                     Container(
@@ -882,67 +992,70 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                                                         backgroundColor:
                                                             Colors.white,
                                                         backgroundImage:
-                                                            tamu.fotoPath !=
-                                                                    null &&
-                                                                File(
-                                                                  tamu.fotoPath!,
-                                                                ).existsSync()
-                                                            ? FileImage(
-                                                                File(
-                                                                  tamu.fotoPath!,
-                                                                ),
-                                                              )
-                                                            : null,
+                                                            acara.usePhoto &&
+                                                                    tamu.fotoPath !=
+                                                                        null &&
+                                                                    File(
+                                                                      tamu.fotoPath!,
+                                                                    ).existsSync()
+                                                                ? FileImage(
+                                                                    File(
+                                                                      tamu.fotoPath!,
+                                                                    ),
+                                                                  )
+                                                                : null,
                                                         child:
-                                                            tamu.fotoPath !=
-                                                                    null &&
-                                                                File(
-                                                                  tamu.fotoPath!,
-                                                                ).existsSync()
-                                                            ? null
-                                                            : Icon(
-                                                                isCheckedIn
-                                                                    ? Icons
-                                                                          .check
-                                                                    : Icons
-                                                                          .person,
-                                                                color:
+                                                            acara.usePhoto &&
+                                                                    tamu.fotoPath !=
+                                                                        null &&
+                                                                    File(
+                                                                      tamu.fotoPath!,
+                                                                    ).existsSync()
+                                                                ? null
+                                                                : Icon(
                                                                     isCheckedIn
-                                                                    ? Colors
-                                                                          .green
-                                                                    : Colors
-                                                                          .grey
-                                                                          .shade400,
-                                                                size: 30,
-                                                              ),
+                                                                        ? Icons
+                                                                              .check
+                                                                        : Icons
+                                                                              .person,
+                                                                    color:
+                                                                        isCheckedIn
+                                                                            ? Colors
+                                                                                  .green
+                                                                            : Colors
+                                                                                  .grey
+                                                                                  .shade400,
+                                                                    size: 30,
+                                                                  ),
                                                       ),
                                                     ),
-                                                    Positioned(
-                                                      bottom: 0,
-                                                      right: 0,
-                                                      child: Container(
-                                                        padding:
-                                                            const EdgeInsets.all(
-                                                              4,
+                                                    if (acara.usePhoto)
+                                                      Positioned(
+                                                        bottom: 0,
+                                                        right: 0,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                4,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: brandMaroon,
+                                                            shape:
+                                                                BoxShape.circle,
+                                                            border: Border.all(
+                                                              color: const Color(
+                                                                0xFFFDFBF7,
+                                                              ),
+                                                              width: 2,
                                                             ),
-                                                        decoration: BoxDecoration(
-                                                          color: brandMaroon,
-                                                          shape:
-                                                              BoxShape.circle,
-                                                          border: Border.all(
-                                                            color: const Color(
-                                                              0xFFFDFBF7,
-                                                            ),
-                                                            width: 2,
+                                                          ),
+                                                          child: const Icon(
+                                                            Icons.camera_alt,
+                                                            size: 10,
+                                                            color: brandCream,
                                                           ),
                                                         ),
-                                                        child: const Icon(
-                                                          Icons.camera_alt,
-                                                          size: 10,
-                                                          color: brandCream,
-                                                        ),
                                                       ),
-                                                    ),
                                                   ],
                                                 ),
                                               ),
@@ -1001,6 +1114,44 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
                                                                       FontWeight
                                                                           .w600,
                                                                 ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 8),
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 3,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            color: tamu.guestCategory == 'VIP'
+                                                                ? Colors.amber.shade100
+                                                                : tamu.guestCategory == 'Nitip'
+                                                                    ? Colors.blue.shade100
+                                                                    : Colors.grey.shade100,
+                                                            borderRadius:
+                                                                BorderRadius.circular(12),
+                                                            border: Border.all(
+                                                              color: tamu.guestCategory == 'VIP'
+                                                                  ? Colors.amber.shade400
+                                                                  : tamu.guestCategory == 'Nitip'
+                                                                      ? Colors.blue.shade300
+                                                                      : Colors.grey.shade300,
+                                                              width: 0.8,
+                                                            ),
+                                                          ),
+                                                          child: Text(
+                                                            tamu.guestCategory,
+                                                            style: TextStyle(
+                                                              fontSize: 10,
+                                                              fontWeight:
+                                                                  FontWeight.bold,
+                                                              color: tamu.guestCategory == 'VIP'
+                                                                  ? Colors.amber.shade900
+                                                                  : tamu.guestCategory == 'Nitip'
+                                                                      ? Colors.blue.shade900
+                                                                      : Colors.grey.shade700,
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
@@ -1161,7 +1312,8 @@ class _UsherTamuPageState extends State<UsherTamuPage> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 

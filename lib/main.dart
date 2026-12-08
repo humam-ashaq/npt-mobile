@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/views/add_guest_kiosk_dialog.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/klien_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/vendor_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_vendor_controller.dart';
@@ -61,21 +63,75 @@ void main() async {
   runApp(const MyApp());
 }
 
+class GlobalAddGuestIntent extends Intent {
+  const GlobalAddGuestIntent();
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  void _triggerAddGuest(BuildContext context) {
+    if (Get.isRegistered<UsherTamuController>()) {
+      final tamuCtrl = Get.find<UsherTamuController>();
+      if (tamuCtrl.currentAcara != null && Get.isDialogOpen != true) {
+        showDialog(
+          context: Get.overlayContext ?? context,
+          barrierDismissible: false,
+          builder: (_) => const AddGuestKioskDialog(),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: 'NPT Mobile ERP',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color.fromARGB(255, 125, 73, 214),
-        ),
-        useMaterial3: true,
-      ),
-      debugShowCheckedModeBanner: false,
-      initialRoute: '/',
+    return Shortcuts(
+      shortcuts: <ShortcutActivator, Intent>{
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+            const GlobalAddGuestIntent(),
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyN):
+            const GlobalAddGuestIntent(),
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          GlobalAddGuestIntent: CallbackAction<GlobalAddGuestIntent>(
+            onInvoke: (intent) {
+              _triggerAddGuest(context);
+              return null;
+            },
+          ),
+        },
+        child: GetMaterialApp(
+          title: 'NPT Mobile ERP',
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color.fromARGB(255, 125, 73, 214),
+            ),
+            useMaterial3: true,
+          ),
+          debugShowCheckedModeBanner: false,
+          initialRoute: '/',
+          builder: (context, child) {
+            return Shortcuts(
+              shortcuts: <ShortcutActivator, Intent>{
+                const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                    const GlobalAddGuestIntent(),
+                LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyN):
+                    const GlobalAddGuestIntent(),
+              },
+              child: Actions(
+                actions: <Type, Action<Intent>>{
+                  GlobalAddGuestIntent: CallbackAction<GlobalAddGuestIntent>(
+                    onInvoke: (intent) {
+                      _triggerAddGuest(context);
+                      return null;
+                    },
+                  ),
+                },
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
+          },
       getPages: [
         GetPage(name: '/', page: () => const SplashPage()),
         GetPage(name: '/main-dashboard', page: () => const MainDashboardPage()),
@@ -96,6 +152,8 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/usher-acara', page: () => const UsherAcaraPage()),
         GetPage(name: '/usher-tamu', page: () => const UsherTamuPage()),
       ],
+        ),
+      ),
     );
   }
 }

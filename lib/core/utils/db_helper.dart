@@ -28,7 +28,7 @@ class DbHelper {
     String path = join(await getDatabasesPath(), 'wo_utility.db');
     return await openDatabase(
       path,
-      version: 13,
+      version: 15,
 
       onConfigure: _onConfigure,
       onCreate: _onCreateV2,
@@ -217,7 +217,8 @@ class DbHelper {
           nama_klien TEXT NOT NULL,
           tanggal TEXT NOT NULL,
           tempat TEXT NOT NULL,
-          status_pdf INTEGER NOT NULL DEFAULT 0
+          status_pdf INTEGER NOT NULL DEFAULT 0,
+          use_photo INTEGER NOT NULL DEFAULT 1
         )
       ''');
 
@@ -230,9 +231,24 @@ class DbHelper {
           foto_path TEXT,
           is_hadir INTEGER NOT NULL DEFAULT 0,
           waktu_kehadiran TEXT,
+          guest_category TEXT NOT NULL DEFAULT 'Reguler',
           FOREIGN KEY (id_acara) REFERENCES usher_acara (id) ON DELETE CASCADE
         )
       ''');
+    }
+    if (oldVersion < 14) {
+      try {
+        await db.execute(
+          'ALTER TABLE usher_tamu ADD COLUMN guest_category TEXT NOT NULL DEFAULT "Reguler"',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 15) {
+      try {
+        await db.execute(
+          'ALTER TABLE usher_acara ADD COLUMN use_photo INTEGER NOT NULL DEFAULT 1',
+        );
+      } catch (_) {}
     }
     if (oldVersion < 8) {
       await db.execute('''
@@ -365,7 +381,8 @@ class DbHelper {
         nama_klien TEXT NOT NULL,
         tanggal TEXT NOT NULL,
         tempat TEXT NOT NULL,
-        status_pdf INTEGER NOT NULL DEFAULT 0
+        status_pdf INTEGER NOT NULL DEFAULT 0,
+        use_photo INTEGER NOT NULL DEFAULT 1
       )
     ''');
 
@@ -378,6 +395,7 @@ class DbHelper {
         foto_path TEXT,
         is_hadir INTEGER NOT NULL DEFAULT 0,
         waktu_kehadiran TEXT,
+        guest_category TEXT NOT NULL DEFAULT 'Reguler',
         FOREIGN KEY (id_acara) REFERENCES usher_acara (id) ON DELETE CASCADE
       )
     ''');

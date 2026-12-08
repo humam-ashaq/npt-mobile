@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_acara_controller.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/models/usher_acara_model.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/controllers/usher_tamu_controller.dart';
+import 'package:npt_mobile/modules/kasih_usher/guestbook/views/printer_settings_dialog.dart';
 
 class UsherAcaraPage extends StatelessWidget {
   const UsherAcaraPage({Key? key}) : super(key: key);
@@ -68,6 +69,7 @@ class UsherAcaraPage extends StatelessWidget {
     DateTime? selectedDate = acara?.tanggal != null
         ? DateTime.parse(acara!.tanggal)
         : null;
+    bool usePhoto = acara?.usePhoto ?? true;
 
     showModalBottomSheet(
       context: context,
@@ -75,138 +77,195 @@ class UsherAcaraPage extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            left: 24,
-            right: 24,
-            top: 8,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 4, bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                Text(
-                  isEdit ? 'Edit Acara Usher' : 'Tambah Acara Usher',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: brandMaroon,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: namaKlienCtrl,
-                  decoration: _inputDecoration('Nama Klien (CPP & CPW)'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: tanggalCtrl,
-                  readOnly: true,
-                  decoration: _inputDecoration('Tanggal Acara').copyWith(
-                    suffixIcon: const Icon(
-                      Icons.calendar_today,
-                      color: brandMaroon,
-                    ),
-                  ),
-                  onTap: () async {
-                    final DateTime? picked = await showDatePicker(
-                      context: context,
-                      initialDate: selectedDate ?? DateTime.now(),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2101),
-                      builder: (context, child) {
-                        return Theme(
-                          data: Theme.of(context).copyWith(
-                            colorScheme: const ColorScheme.light(
-                              primary: brandMaroon, // header background color
-                              onPrimary: Colors.white, // header text color
-                              onSurface: Colors.black, // body text color
-                            ),
-                          ),
-                          child: child!,
-                        );
-                      },
-                    );
-                    if (picked != null) {
-                      selectedDate = picked;
-                      tanggalCtrl.text = DateFormat(
-                        'dd MMMM yyyy',
-                      ).format(picked);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: tempatCtrl,
-                  decoration: _inputDecoration('Tempat Acara'),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: brandMaroon,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+        return StatefulBuilder(
+          builder: (bottomSheetContext, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                left: 24,
+                right: 24,
+                top: 8,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 4, bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: () {
-                      if (namaKlienCtrl.text.trim().isEmpty ||
-                          selectedDate == null ||
-                          tempatCtrl.text.trim().isEmpty) {
-                        Get.snackbar(
-                          'Error',
-                          'Semua field harus diisi',
-                          backgroundColor: brandCream,
-                          colorText: brandMaroon,
-                        );
-                        return;
-                      }
-
-                      final model = UsherAcaraModel(
-                        id: acara?.id,
-                        namaKlien: namaKlienCtrl.text.trim(),
-                        tanggal: selectedDate!.toIso8601String(),
-                        tempat: tempatCtrl.text.trim(),
-                        statusPdf: acara?.statusPdf ?? false,
-                      );
-
-                      if (isEdit) {
-                        controller.updateUsherAcara(model);
-                      } else {
-                        controller.addUsherAcara(model);
-                      }
-                      Get.back();
-                    },
-                    child: const Text(
-                      'Simpan',
-                      style: TextStyle(
+                    Text(
+                      isEdit ? 'Edit Acara Usher' : 'Tambah Acara Usher',
+                      style: const TextStyle(
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        color: brandMaroon,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: namaKlienCtrl,
+                      decoration: _inputDecoration('Nama Klien (CPP & CPW)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: tanggalCtrl,
+                      readOnly: true,
+                      decoration: _inputDecoration('Tanggal Acara').copyWith(
+                        suffixIcon: const Icon(
+                          Icons.calendar_today,
+                          color: brandMaroon,
+                        ),
+                      ),
+                      onTap: () async {
+                        final DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate ?? DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2101),
+                          builder: (context, child) {
+                            return Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: const ColorScheme.light(
+                                  primary: brandMaroon, // header background color
+                                  onPrimary: Colors.white, // header text color
+                                  onSurface: Colors.black, // body text color
+                                ),
+                              ),
+                              child: child!,
+                            );
+                          },
+                        );
+                        if (picked != null) {
+                          selectedDate = picked;
+                          tanggalCtrl.text = DateFormat(
+                            'dd MMMM yyyy',
+                          ).format(picked);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: tempatCtrl,
+                      decoration: _inputDecoration('Tempat Acara'),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: usePhoto
+                              ? brandMaroon.withValues(alpha: 0.25)
+                              : Colors.grey.shade300,
+                        ),
+                      ),
+                      child: SwitchListTile(
+                        value: usePhoto,
+                        activeColor: brandMaroon,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 2,
+                        ),
+                        secondary: Icon(
+                          usePhoto ? Icons.camera_alt : Icons.no_photography,
+                          color: usePhoto ? brandMaroon : Colors.grey.shade600,
+                        ),
+                        title: const Text(
+                          'Fitur Foto Tamu',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: brandMaroon,
+                          ),
+                        ),
+                        subtitle: Text(
+                          usePhoto
+                              ? 'Aktif: ambil foto tamu & tampilkan kolom foto di PDF'
+                              : 'Nonaktif: lewati kamera & sembunyikan kolom foto di PDF',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                        onChanged: (val) {
+                          setModalState(() {
+                            usePhoto = val;
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: brandMaroon,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () {
+                          if (namaKlienCtrl.text.trim().isEmpty ||
+                              selectedDate == null ||
+                              tempatCtrl.text.trim().isEmpty) {
+                            Get.snackbar(
+                              'Error',
+                              'Semua field harus diisi',
+                              backgroundColor: brandCream,
+                              colorText: brandMaroon,
+                            );
+                            return;
+                          }
+
+                          final model = UsherAcaraModel(
+                            id: acara?.id,
+                            namaKlien: namaKlienCtrl.text.trim(),
+                            tanggal: selectedDate!.toIso8601String(),
+                            tempat: tempatCtrl.text.trim(),
+                            statusPdf: acara?.statusPdf ?? false,
+                            usePhoto: usePhoto,
+                          );
+
+                          if (isEdit) {
+                            controller.updateUsherAcara(model);
+                            if (Get.isRegistered<UsherTamuController>()) {
+                              final tamuCtrl = Get.find<UsherTamuController>();
+                              if (tamuCtrl.currentAcara?.id == model.id) {
+                                tamuCtrl.currentAcara = model;
+                              }
+                            }
+                          } else {
+                            controller.addUsherAcara(model);
+                          }
+                          Get.back();
+                        },
+                        child: const Text(
+                          'Simpan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                 ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -310,6 +369,27 @@ class UsherAcaraPage extends StatelessWidget {
               }
               return const SizedBox.shrink();
             }),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: brandMaroon,
+                  side: const BorderSide(color: brandMaroon),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const PrinterSettingsDialog(),
+                  );
+                },
+                icon: const Icon(Icons.tune),
+                label: const Text('Pengaturan Padding Printer'),
+              ),
+            ),
             const SizedBox(height: 16),
             const Align(
               alignment: Alignment.centerLeft,
@@ -497,23 +577,64 @@ class UsherAcaraPage extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (acara.statusPdf)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.green, width: 1),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.picture_as_pdf, size: 14, color: Colors.green),
-                              SizedBox(width: 4),
-                              Text('PDF', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (!acara.usePhoto)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.grey.shade400,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.no_photography,
+                                    size: 12,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Tanpa Foto',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey.shade700,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (acara.statusPdf)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.green, width: 1),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.picture_as_pdf, size: 14, color: Colors.green),
+                                  SizedBox(width: 4),
+                                  Text('PDF', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

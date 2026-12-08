@@ -26,6 +26,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
   final TextEditingController _rombonganController = TextEditingController(
     text: '1',
   );
+  String _guestCategory = 'Reguler';
 
   CameraController? _cameraController;
   String? _capturedImagePath;
@@ -42,17 +43,27 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
 
   final UsherTamuController _controller = Get.find<UsherTamuController>();
 
+  bool get _isPhotoEnabled => _controller.currentAcara?.usePhoto ?? true;
+
   @override
   void initState() {
     super.initState();
     if (widget.existingTamu != null) {
-      _currentStep = KioskDialogStep.cameraPreview;
+      _guestCategory = widget.existingTamu!.guestCategory;
       _namaController.text = widget.existingTamu!.nama;
       _rombonganController.text = widget.existingTamu!.rombongan.toString();
-      _initCamera();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _dialogFocus.requestFocus();
-      });
+      if (_isPhotoEnabled) {
+        _currentStep = KioskDialogStep.cameraPreview;
+        _initCamera();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _dialogFocus.requestFocus();
+        });
+      } else {
+        _currentStep = KioskDialogStep.rombonganInput;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _rombonganFocus.requestFocus();
+        });
+      }
     } else {
       // Request focus on the nama field after the dialog is built
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,6 +140,11 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
 
   void _submitRombongan() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    // Skip camera entirely if event photo option is disabled or guest category is Nitip
+    if (!_isPhotoEnabled || _guestCategory == 'Nitip') {
+      _saveAndPrint();
+      return;
+    }
     setState(() {
       _currentStep = KioskDialogStep.cameraPreview;
     });
@@ -179,7 +195,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
     if (widget.existingTamu != null) {
       Get.snackbar(
         'Menyimpan...',
-        'Memperbarui foto tamu',
+        'Memperbarui data tamu',
         backgroundColor: brandMaroon,
         colorText: brandCream,
         duration: const Duration(seconds: 1),
@@ -188,6 +204,12 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
       await _controller.updateTamuFotoKiosk(
         widget.existingTamu!.id!,
         _capturedImagePath,
+      );
+      await _controller.updateTamuData(
+        widget.existingTamu!.id!,
+        _namaController.text.trim(),
+        rombongan,
+        guestCategory: _guestCategory,
       );
     } else {
       Get.snackbar(
@@ -202,6 +224,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
         _namaController.text.trim(),
         rombongan,
         _capturedImagePath,
+        guestCategory: _guestCategory,
       );
     }
 
@@ -338,7 +361,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
 
       case KioskDialogStep.rombonganInput:
         return Padding(
-          padding: const EdgeInsets.fromLTRB(40, 0, 40, 48),
+          padding: const EdgeInsets.fromLTRB(40, 0, 40, 40),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -351,7 +374,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               TextFormField(
                 controller: _rombonganController,
                 focusNode: _rombonganFocus,
@@ -366,6 +389,109 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
                 onFieldSubmitted: (_) => _submitRombongan(),
                 textInputAction: TextInputAction.done,
               ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: brandMaroon.withOpacity(0.2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Kategori Tamu:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: brandMaroon,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: ['Reguler', 'VIP', 'Nitip'].map((category) {
+                        final isSelected = _guestCategory == category;
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              _guestCategory = category;
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Radio<String>(
+                                  value: category,
+                                  groupValue: _guestCategory,
+                                  activeColor: brandMaroon,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() => _guestCategory = val);
+                                    }
+                                  },
+                                ),
+                                Text(
+                                  category,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isSelected
+                                        ? brandMaroon
+                                        : Colors.grey.shade700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Builder(
+                builder: (context) {
+                  final skipPhoto = !_isPhotoEnabled || _guestCategory == 'Nitip';
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed: _submitRombongan,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: brandMaroon,
+                        foregroundColor: brandCream,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: Icon(
+                        skipPhoto ? Icons.print : Icons.arrow_forward,
+                        color: brandCream,
+                      ),
+                      label: Text(
+                        skipPhoto ? 'Simpan & Print' : 'Lanjut ke Foto',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         );
@@ -379,7 +505,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
         return Column(
           children: [
             Text(
-              "${_namaController.text.trim()} • ${_rombonganController.text} Orang",
+              "${_namaController.text.trim()} • ${_rombonganController.text} Orang • $_guestCategory",
               style: const TextStyle(
                 fontSize: 16,
                 color: Colors.black87,
@@ -449,7 +575,7 @@ class _AddGuestKioskDialogState extends State<AddGuestKioskDialog> {
         return Column(
           children: [
             Text(
-              "${_namaController.text.trim()} • ${_rombonganController.text} Orang",
+              "${_namaController.text.trim()} • ${_rombonganController.text} Orang • $_guestCategory",
               style: const TextStyle(
                 fontSize: 16,
                 color: Colors.black87,
