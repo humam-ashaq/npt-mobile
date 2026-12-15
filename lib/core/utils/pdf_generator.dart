@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -208,7 +207,10 @@ class PdfGenerator {
         ? PdfColors.green800
         : PdfColors.red800;
 
-    final int totalCollab = details.fold(0, (sum, d) => sum + d.hargaCollab);
+    final int totalCollab = details.fold(
+      0,
+      (sum, d) => sum + (d.hargaCollab * d.kuantitas),
+    );
     final int marginWoValue = acara.tipeMargin == 'persentase'
         ? (totalCollab * (acara.marginWo ?? 0) ~/ 100)
         : (acara.marginWo ?? 0);
@@ -259,6 +261,7 @@ class PdfGenerator {
     }
 
     List<List<String>> tableDataPage1 = [];
+    int clientRowNo = 1;
     for (var vendorId in vendorGroupedPriceItems.keys) {
       final vendor = vendors.firstWhere(
         (v) => v.id == vendorId,
@@ -276,33 +279,16 @@ class PdfGenerator {
         (sum, d) => sum + (d.hargaPublish * d.kuantitas),
       );
 
-      // Determine Qty text
-      String qtyText = '1';
-      final allVendorItems = vendorGroupedAllItems[vendorId] ?? [];
-
-      if (vendor.kategori == 'Catering') {
-        final totalQty = allVendorItems.fold(
-          0,
-          (sum, d) => sum + (d.isPaketParent ? 0 : d.kuantitas),
-        );
-        final firstNonHeader = allVendorItems
-            .where((d) => !d.isPaketParent)
-            .firstOrNull;
-        final satuanStr =
-            (firstNonHeader != null &&
-                firstNonHeader.satuan != null &&
-                firstNonHeader.satuan!.isNotEmpty)
-            ? firstNonHeader.satuan!
-            : 'Pax';
-        qtyText = totalQty > 0 ? '$totalQty $satuanStr' : '1';
-      } else if (vendor.kategori == 'Tent' || vendor.kategori == 'Tenda') {
-        final satuanItem = allVendorItems.where(
-          (i) => i.satuan != null && i.satuan!.isNotEmpty,
-        );
-        if (satuanItem.isNotEmpty) {
-          qtyText = satuanItem.first.satuan!;
-        }
-      }
+      // Determine Qty text directly from parent/price rows
+      final int totalParentQty = items.fold(0, (sum, d) => sum + d.kuantitas);
+      final String? parentSatuan = items
+          .map((d) => d.satuan?.trim())
+          .firstWhere((s) => s != null && s.isNotEmpty, orElse: () => null);
+      final String qtyText = totalParentQty > 0
+          ? (parentSatuan != null
+                ? '$totalParentQty $parentSatuan'
+                : '$totalParentQty')
+          : '1';
 
       String publishPriceDisplay = sumJual == 0
           ? 'FREE'
@@ -320,9 +306,8 @@ class PdfGenerator {
         ]);
       } else {
         tableDataPage1.add([
+          '${clientRowNo++}.',
           '${vendor.kategori} by ${vendor.namaVendor}',
-          qtyText,
-          publishPriceDisplay,
         ]);
       }
     }
@@ -331,7 +316,7 @@ class PdfGenerator {
       if (isInternal) {
         tableDataPage1.add(['Tidak ada item', '-', '-', '-']);
       } else {
-        tableDataPage1.add(['Tidak ada item', '-', '-']);
+        tableDataPage1.add(['-', 'Tidak ada item']);
       }
     }
 
@@ -520,15 +505,28 @@ class PdfGenerator {
             pw.TableHelper.fromTextArray(
               headers: isInternal
                   ? ['Deskripsi', 'Qty', 'Harga Beli', 'Harga Jual']
-                  : ['Deskripsi', 'Qty', 'Harga'],
+                  : ['No.', 'Deskripsi'],
               data: tableDataPage1,
+              columnWidths: isInternal
+                  ? null
+                  : const {
+                      0: pw.FixedColumnWidth(42),
+                      1: pw.FlexColumnWidth(1),
+                    },
               border: pw.TableBorder.all(color: PdfColors.grey400),
               headerStyle: pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
               ),
               headerDecoration: const pw.BoxDecoration(color: _navyBlue),
+              headerAlignments: isInternal
+                  ? null
+                  : const {0: pw.Alignment.center, 1: pw.Alignment.centerLeft},
               cellHeight: 30,
+              cellPadding: const pw.EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 6,
+              ),
               cellAlignments: isInternal
                   ? {
                       0: pw.Alignment.centerLeft,
@@ -536,11 +534,7 @@ class PdfGenerator {
                       2: pw.Alignment.centerRight,
                       3: pw.Alignment.centerRight,
                     }
-                  : {
-                      0: pw.Alignment.centerLeft,
-                      1: pw.Alignment.center,
-                      2: pw.Alignment.centerRight,
-                    },
+                  : {0: pw.Alignment.center, 1: pw.Alignment.centerLeft},
             ),
             pw.SizedBox(height: 24),
 
@@ -768,14 +762,18 @@ class PdfGenerator {
                             sisaTagihan >= 0 ? 'Sisa Tagihan:' : 'Lebih Bayar:',
                             style: pw.TextStyle(
                               fontWeight: pw.FontWeight.bold,
-                              color: sisaTagihan < 0 ? PdfColors.green800 : PdfColors.black,
+                              color: sisaTagihan < 0
+                                  ? PdfColors.green800
+                                  : PdfColors.black,
                             ),
                           ),
                           pw.Text(
                             'Rp ${ThousandSeparatorFormatter.format(sisaTagihan.abs())}',
                             style: pw.TextStyle(
                               fontWeight: pw.FontWeight.bold,
-                              color: sisaTagihan < 0 ? PdfColors.green800 : PdfColors.black,
+                              color: sisaTagihan < 0
+                                  ? PdfColors.green800
+                                  : PdfColors.black,
                             ),
                           ),
                         ],
@@ -816,7 +814,7 @@ class PdfGenerator {
           final Map<int, List<AcaraDetailItemModel>> vendorGroupedAllItems = {};
           for (var d in details) {
             int vendorId = 0;
-            if (d.isPaketParent) {
+            if (d.paketVendorRefId != null) {
               final pv = paketVendors.firstWhere(
                 (p) => p.id == d.paketVendorRefId,
                 orElse: () => PaketVendorModel(

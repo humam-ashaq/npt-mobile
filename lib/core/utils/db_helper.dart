@@ -12,11 +12,48 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/tamu_model.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/models/paket_model.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/models/paket_detail_item_model.dart';
 
+class UnifiedDraftItem {
+  final int? existingItemId;
+  final String itemName;
+  final int kuantitas;
+  final String? satuan;
+
+  const UnifiedDraftItem({
+    this.existingItemId,
+    required this.itemName,
+    this.kuantitas = 1,
+    this.satuan,
+  });
+}
+
+class DuplicatePaketVendorInAcaraException implements Exception {
+  final int paketVendorId;
+  const DuplicatePaketVendorInAcaraException(this.paketVendorId);
+
+  @override
+  String toString() =>
+      'DuplicatePaketVendorInAcaraException(paketVendorId: $paketVendorId)';
+}
+
 class DbHelper {
   static final DbHelper instance = DbHelper._internal();
   static Database? _database;
 
   DbHelper._internal();
+
+  Future<Database> initInMemoryForTest() async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
+    _database = await openDatabase(
+      inMemoryDatabasePath,
+      version: 15,
+      onConfigure: _onConfigure,
+      onCreate: _onCreateV2,
+    );
+    return _database!;
+  }
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -800,6 +837,222 @@ class DbHelper {
       where: 'id = ?',
       whereArgs: [detail.id],
     );
+  }
+
+  Future<int> saveUnifiedServiceTransaction({
+    required int acaraId,
+    int? existingVendorId,
+    required String kategori,
+    String? customVendorName,
+    int? existingPaketVendorId,
+    String? customPaketName,
+    required int hargaCollab,
+    required int hargaPublish,
+    int kuantitas = 1,
+    String? satuan,
+    String? catatanItem,
+    List<UnifiedDraftItem> draftItems = const [],
+  }) async {
+    final Database db = await instance.database;
+
+    return await db.transaction<int>((txn) async {
+      // 1. Normalize category against canonical static & existing DB categories
+      const staticCats = [
+        'MUA',
+        'FG/VG',
+        'Entertainment',
+        'Decoration',
+        'Catering',
+        'Tent',
+        'Effect',
+      ];
+      final trimmedKategori = kategori.trim();
+      if (trimmedKategori.isEmpty) {
+        throw ArgumentError('Kategori vendor tidak boleh kosong');
+      }
+
+      String resolvedKategori = trimmedKategori;
+      final staticMatch = staticCats.where(
+        (c) => c.toLowerCase() == trimmedKategori.toLowerCase(),
+      );
+      if (staticMatch.isNotEmpty) {
+        resolvedKategori = staticMatch.first;
+      } else {
+        final existingCatRows = await txn.rawQuery(
+          'SELECT kategori FROM master_vendor WHERE LOWER(TRIM(kategori)) = ? LIMIT 1',
+          [trimmedKategori.toLowerCase()],
+        );
+        if (existingCatRows.isNotEmpty) {
+          final dbCat = (existingCatRows.first['kategori'] as String?)?.trim();
+          if (dbCat != null && dbCat.isNotEmpty) {
+            resolvedKategori = dbCat;
+          }
+        }
+      }
+
+      // 2. Resolve or auto-save Vendor (case-insensitive dedup on (nama_vendor, kategori))
+      late final int vendorId;
+      if (existingVendorId != null) {
+        vendorId = existingVendorId;
+      } else {
+        final trimmedVendor = (customVendorName ?? '').trim();
+        if (trimmedVendor.isEmpty) {
+          throw ArgumentError('Nama vendor tidak boleh kosong');
+        }
+        final existingVendorRows = await txn.rawQuery(
+          'SELECT id FROM master_vendor WHERE LOWER(TRIM(nama_vendor)) = ? AND LOWER(TRIM(kategori)) = ? LIMIT 1',
+          [trimmedVendor.toLowerCase(), resolvedKategori.toLowerCase()],
+        );
+        if (existingVendorRows.isNotEmpty) {
+          vendorId = existingVendorRows.first['id'] as int;
+        } else {
+          vendorId = await txn.insert('master_vendor', {
+            'nama_vendor': trimmedVendor,
+            'kategori': resolvedKategori,
+          });
+        }
+      }
+
+      Future<int> resolveOrCreateZeroPriceItem(String rawItemName) async {
+        final trimmedItem = rawItemName.trim();
+        final existingItems = await txn.rawQuery(
+          'SELECT id FROM master_item WHERE vendor_id = ? AND LOWER(TRIM(nama_item)) = ? LIMIT 1',
+          [vendorId, trimmedItem.toLowerCase()],
+        );
+        if (existingItems.isNotEmpty) {
+          return existingItems.first['id'] as int;
+        }
+        return await txn.insert('master_item', {
+          'vendor_id': vendorId,
+          'nama_item': trimmedItem,
+          'harga_dasar': 0,
+          'harga_collab': 0,
+          'harga_publish': 0,
+        });
+      }
+
+      // 3. Resolve or auto-save PaketVendor + child items
+      late final int paketVendorId;
+      final childEntries = <({int itemId, int kuantitas, String? satuan})>[];
+
+      if (existingPaketVendorId != null) {
+        final duplicateRows = await txn.query(
+          'acara_detail_item',
+          columns: ['id'],
+          where: 'acara_id = ? AND paket_vendor_ref_id = ?',
+          whereArgs: [acaraId, existingPaketVendorId],
+          limit: 1,
+        );
+        if (duplicateRows.isNotEmpty) {
+          throw DuplicatePaketVendorInAcaraException(existingPaketVendorId);
+        }
+
+        paketVendorId = existingPaketVendorId;
+
+        // Existing Paket: NEVER mutate master_paket_vendor or paket_vendor_detail.
+        for (final draft in draftItems) {
+          if (draft.existingItemId != null) {
+            childEntries.add((
+              itemId: draft.existingItemId!,
+              kuantitas: draft.kuantitas,
+              satuan: draft.satuan?.trim().isNotEmpty == true
+                  ? draft.satuan!.trim()
+                  : null,
+            ));
+          } else if (draft.itemName.trim().isNotEmpty) {
+            final extraItemId = await resolveOrCreateZeroPriceItem(
+              draft.itemName,
+            );
+            childEntries.add((
+              itemId: extraItemId,
+              kuantitas: draft.kuantitas,
+              satuan: draft.satuan?.trim().isNotEmpty == true
+                  ? draft.satuan!.trim()
+                  : null,
+            ));
+          }
+        }
+      } else {
+        final trimmedPaket = (customPaketName ?? '').trim();
+        if (trimmedPaket.isEmpty) {
+          throw ArgumentError('Nama paket tidak boleh kosong');
+        }
+
+        paketVendorId = await txn.insert('master_paket_vendor', {
+          'vendor_id': vendorId,
+          'nama_paket_vendor': trimmedPaket,
+          'harga_collab': hargaCollab,
+          'harga_publish': hargaPublish,
+        });
+
+        final seenItemIds = <int>{};
+        for (final draft in draftItems) {
+          if (draft.existingItemId == null && draft.itemName.trim().isEmpty) {
+            continue;
+          }
+          final resolvedItemId =
+              draft.existingItemId ??
+              await resolveOrCreateZeroPriceItem(draft.itemName);
+
+          final cleanSatuan = draft.satuan?.trim().isNotEmpty == true
+              ? draft.satuan!.trim()
+              : null;
+
+          if (seenItemIds.add(resolvedItemId)) {
+            await txn.insert('paket_vendor_detail', {
+              'paket_vendor_id': paketVendorId,
+              'item_id': resolvedItemId,
+              'kuantitas': draft.kuantitas,
+              'satuan': cleanSatuan,
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
+
+            childEntries.add((
+              itemId: resolvedItemId,
+              kuantitas: draft.kuantitas,
+              satuan: cleanSatuan,
+            ));
+          }
+        }
+      }
+
+      // 4. Insert Parent + Child rows into acara_detail_item
+      final cleanParentSatuan = satuan?.trim().isNotEmpty == true
+          ? satuan!.trim()
+          : null;
+      final cleanCatatan = catatanItem?.trim().isNotEmpty == true
+          ? catatanItem!.trim()
+          : null;
+
+      await txn.insert('acara_detail_item', {
+        'acara_id': acaraId,
+        'item_id': null,
+        'harga_deal': hargaPublish,
+        'harga_collab': hargaCollab,
+        'harga_publish': hargaPublish,
+        'paket_vendor_ref_id': paketVendorId,
+        'is_paket_parent': 1,
+        'kuantitas': kuantitas,
+        'satuan': cleanParentSatuan,
+        'catatan_item': cleanCatatan,
+      });
+
+      for (final child in childEntries) {
+        await txn.insert('acara_detail_item', {
+          'acara_id': acaraId,
+          'item_id': child.itemId,
+          'harga_deal': 0,
+          'harga_collab': 0,
+          'harga_publish': 0,
+          'paket_vendor_ref_id': paketVendorId,
+          'is_paket_parent': 0,
+          'kuantitas': child.kuantitas,
+          'satuan': child.satuan,
+          'catatan_item': null,
+        });
+      }
+
+      return paketVendorId;
+    });
   }
 
   // --- CRUD riwayat_termin ---

@@ -32,8 +32,32 @@ class VendorController extends GetxController {
 
   var formVendorKategori = 'MUA'.obs;
 
+  List<String> get allCategories {
+    final seen = <String>{};
+    final result = <String>[];
+
+    for (final cat in staticVendorCategories) {
+      final trimmed = cat.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed.toLowerCase())) {
+        result.add(trimmed);
+      }
+    }
+
+    final dynamicCats = <String>[];
+    for (final v in vendorList) {
+      final trimmed = v.kategori.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed.toLowerCase())) {
+        dynamicCats.add(trimmed);
+      }
+    }
+    dynamicCats.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    result.addAll(dynamicCats);
+
+    return result;
+  }
+
   List<String> get vendorCategories {
-    return ['Semua', ...staticVendorCategories];
+    return ['Semua', ...allCategories];
   }
 
   List<VendorModel> get paginatedVendorList {

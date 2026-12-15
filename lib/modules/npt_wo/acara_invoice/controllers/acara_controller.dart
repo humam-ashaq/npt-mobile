@@ -4,8 +4,6 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_model.dart'
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_detail_item_model.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/termin_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
-import 'package:npt_mobile/modules/npt_wo/master_data/models/paket_vendor_model.dart';
-import 'package:npt_mobile/modules/npt_wo/master_data/models/item_model.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/vendor_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_vendor_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/item_controller.dart';
@@ -28,43 +26,14 @@ class AcaraController extends GetxController {
   var currentPage = 1.obs;
   final int itemsPerPage = 10;
 
-  // Bottom Sheet Filter State for AcaraDetailPage
-  var bsSelectedCategory = 'Pilih Kategori'.obs;
-  var bsSelectedVendor = 'Pilih Vendor'.obs;
-
-  void resetBottomSheetFilters() {
-    bsSelectedCategory.value = 'Pilih Kategori';
-    bsSelectedVendor.value = 'Pilih Vendor';
+  bool isPaketVendorInCurrentAcara(int paketVendorId) {
+    return currentDetailItems.any((d) => d.paketVendorRefId == paketVendorId);
   }
 
-  List<String> get bsAvailableVendors {
-    if (bsSelectedCategory.value == 'Pilih Kategori') return ['Pilih Vendor'];
-    final vendorCtrl = Get.find<VendorController>();
-    final vendors = vendorCtrl.vendorList
-        .where((v) => v.kategori == bsSelectedCategory.value)
-        .map((v) => v.namaVendor)
-        .toSet()
-        .toList()
-      ..sort();
-    return ['Pilih Vendor', ...vendors];
-  }
-
-  List<PaketVendorModel> get bsFilteredPaketVendors {
-    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
-    final pvCtrl = Get.find<PaketVendorController>();
-    final vendorCtrl = Get.find<VendorController>();
-    final vid = vendorCtrl.vendorList.firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)?.id;
-    if (vid == null) return [];
-    return pvCtrl.paketVendorList.where((pv) => pv.vendorId == vid).toList();
-  }
-
-  List<ItemModel> get bsFilteredItems {
-    if (bsSelectedVendor.value == 'Pilih Vendor') return [];
-    final itemCtrl = Get.find<ItemController>();
-    final vendorCtrl = Get.find<VendorController>();
-    final vid = vendorCtrl.vendorList.firstWhereOrNull((v) => v.namaVendor == bsSelectedVendor.value)?.id;
-    if (vid == null) return [];
-    return itemCtrl.itemList.where((item) => item.vendorId == vid).toList();
+  void _showSafeSnackbar(String title, String message) {
+    if (Get.overlayContext != null) {
+      Get.snackbar(title, message);
+    }
   }
 
   void updateSearchQuery(String query) {
@@ -235,6 +204,75 @@ class AcaraController extends GetxController {
     diskonBerkahNPT.value = pub - hargaJualDeal.value;
   }
 
+  Future<bool> saveUnifiedServiceToAcara({
+    required int acaraId,
+    int? existingVendorId,
+    required String kategori,
+    String? customVendorName,
+    int? existingPaketVendorId,
+    String? customPaketName,
+    required int hargaCollab,
+    required int hargaPublish,
+    int kuantitas = 1,
+    String? satuan,
+    String? catatanItem,
+    List<UnifiedDraftItem> draftItems = const [],
+  }) async {
+    if (existingPaketVendorId != null &&
+        currentAcara.value?.id == acaraId &&
+        isPaketVendorInCurrentAcara(existingPaketVendorId)) {
+      _showSafeSnackbar(
+        'Paket Sudah Ada',
+        'Paket ini sudah ditambahkan ke acara ini. Sesuaikan kuantitas atau gunakan Paket Custom.',
+      );
+      return false;
+    }
+
+    try {
+      await DbHelper.instance.saveUnifiedServiceTransaction(
+        acaraId: acaraId,
+        existingVendorId: existingVendorId,
+        kategori: kategori,
+        customVendorName: customVendorName,
+        existingPaketVendorId: existingPaketVendorId,
+        customPaketName: customPaketName,
+        hargaCollab: hargaCollab,
+        hargaPublish: hargaPublish,
+        kuantitas: kuantitas,
+        satuan: satuan,
+        catatanItem: catatanItem,
+        draftItems: draftItems,
+      );
+
+      // Reload Master Data controllers FIRST so new vendors/packages/items resolve immediately
+      await Future.wait([
+        if (Get.isRegistered<VendorController>())
+          Get.find<VendorController>().loadVendorList(),
+        if (Get.isRegistered<PaketVendorController>())
+          Get.find<PaketVendorController>().loadPaketVendorList(),
+        if (Get.isRegistered<ItemController>())
+          Get.find<ItemController>().loadItemList(),
+      ]);
+
+      await _recalculateAll(acaraId);
+      await loadAcaraDetail(acaraId);
+      await loadAcaraList();
+      return true;
+    } on DuplicatePaketVendorInAcaraException {
+      _showSafeSnackbar(
+        'Paket Sudah Ada',
+        'Paket ini sudah ditambahkan ke acara ini. Sesuaikan kuantitas atau gunakan Paket Custom.',
+      );
+      return false;
+    } on DatabaseException catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan database: $e');
+      return false;
+    } catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan: $e');
+      return false;
+    }
+  }
+
   Future<void> addItemToAcara(int acaraId, int itemId, int hargaCollab, int hargaPublish, {int kuantitas = 1, String? satuan, String? catatanItem}) async {
     try {
       final detail = AcaraDetailItemModel(
@@ -377,6 +415,7 @@ class AcaraController extends GetxController {
       id: acara.id,
       klienId: acara.klienId,
       tanggalAcara: acara.tanggalAcara,
+      waktuAcara: acara.waktuAcara,
       tempatAcara: acara.tempatAcara,
       masterPaketId: acara.masterPaketId,
       totalBiaya: calculatedTotal,
@@ -419,6 +458,7 @@ class AcaraController extends GetxController {
       id: acara.id,
       klienId: acara.klienId,
       tanggalAcara: acara.tanggalAcara,
+      waktuAcara: acara.waktuAcara,
       tempatAcara: acara.tempatAcara,
       masterPaketId: acara.masterPaketId,
       totalBiaya: acara.totalBiaya,
@@ -438,6 +478,7 @@ class AcaraController extends GetxController {
       id: acara.id,
       klienId: acara.klienId,
       tanggalAcara: acara.tanggalAcara,
+      waktuAcara: acara.waktuAcara,
       tempatAcara: acara.tempatAcara,
       masterPaketId: acara.masterPaketId,
       totalBiaya: acara.totalBiaya,

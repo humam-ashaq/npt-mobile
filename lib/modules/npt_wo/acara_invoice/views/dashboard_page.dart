@@ -5,7 +5,7 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/widgets/acara_card.dart'
 import 'package:npt_mobile/modules/npt_wo/widgets/app_drawer.dart';
 
 class DashboardPage extends StatelessWidget {
-  const DashboardPage({Key? key}) : super(key: key);
+  const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +42,8 @@ class DashboardPage extends StatelessWidget {
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
                   children: [
-                    Expanded(
+                    Flexible(
+                      fit: FlexFit.tight,
                       child: _buildSummaryCard(
                         'Total Acara',
                         total.toString(),
@@ -51,7 +52,8 @@ class DashboardPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    Flexible(
+                      fit: FlexFit.tight,
                       child: _buildSummaryCard(
                         'Lunas',
                         lunas.toString(),
@@ -60,7 +62,8 @@ class DashboardPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    Flexible(
+                      fit: FlexFit.tight,
                       child: _buildSummaryCard(
                         'Belum Lunas',
                         belum.toString(),
@@ -136,7 +139,7 @@ class DashboardPage extends StatelessWidget {
     IconData iconData,
   ) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -145,30 +148,40 @@ class DashboardPage extends StatelessWidget {
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(iconData, size: 14, color: Colors.grey[600]),
-              const SizedBox(width: 4),
-              Text(
-                title,
-                style: TextStyle(
-                  color: Colors.grey[800],
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(iconData, size: 14, color: Colors.grey[600]),
+                const SizedBox(width: 4),
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.grey[800],
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 4),
-          Text(
-            count,
-            style: TextStyle(
-              color: color,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              count,
+              maxLines: 1,
+              style: TextStyle(
+                color: color,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
