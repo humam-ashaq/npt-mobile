@@ -347,6 +347,16 @@ class PdfGenerator {
 
     // Builder Helper
     pw.Widget buildHeader() {
+      final String bankAccountNumber =
+          woSettings?.bankAccountNumber.trim() ?? '';
+      final String bankName = woSettings?.bankName.trim() ?? '';
+      final String bankAccountName = woSettings?.bankAccountName.trim() ?? '';
+      final bool hasBankInfo =
+          bankAccountNumber.isNotEmpty ||
+          bankName.isNotEmpty ||
+          bankAccountName.isNotEmpty;
+      final String tempatAcara = acara.tempatAcara?.trim() ?? '';
+
       return pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -438,7 +448,12 @@ class PdfGenerator {
                     'Waktu Acara: ${acara.waktuAcara?.isNotEmpty == true ? acara.waktuAcara! : '-'}',
                     style: const pw.TextStyle(fontSize: 10),
                   ),
-                  if (!isInternal && woSettings != null) ...[
+                  if (tempatAcara.isNotEmpty)
+                    pw.Text(
+                      'Tempat Acara: $tempatAcara',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  if (!isInternal && hasBankInfo) ...[
                     pw.SizedBox(height: 6),
                     pw.Text(
                       'REKENING NIKAHAN PROJECT TEGAL',
@@ -447,18 +462,21 @@ class PdfGenerator {
                         fontSize: 10,
                       ),
                     ),
-                    pw.Text(
-                      woSettings.bankAccountNumber,
-                      style: const pw.TextStyle(fontSize: 10),
-                    ),
-                    pw.Text(
-                      woSettings.bankName,
-                      style: const pw.TextStyle(fontSize: 10),
-                    ),
-                    pw.Text(
-                      'A/N ${woSettings.bankAccountName}',
-                      style: const pw.TextStyle(fontSize: 10),
-                    ),
+                    if (bankAccountNumber.isNotEmpty)
+                      pw.Text(
+                        bankAccountNumber,
+                        style: const pw.TextStyle(fontSize: 10),
+                      ),
+                    if (bankName.isNotEmpty)
+                      pw.Text(
+                        bankName,
+                        style: const pw.TextStyle(fontSize: 10),
+                      ),
+                    if (bankAccountName.isNotEmpty)
+                      pw.Text(
+                        'A/N $bankAccountName',
+                        style: const pw.TextStyle(fontSize: 10),
+                      ),
                   ],
                 ],
               ),
@@ -637,11 +655,11 @@ class PdfGenerator {
                           children: [
                             pw.Text('Total Harga Item:'),
                             pw.Text(
-                              'Rp ${ThousandSeparatorFormatter.format(totalPublish)}',
+                              'Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT < 0 ? hargaJualDeal : totalPublish)}',
                             ),
                           ],
                         ),
-                        if (diskonBerkahNPT != 0) ...[
+                        if (diskonBerkahNPT > 0) ...[
                           pw.SizedBox(height: 6),
                           pw.Row(
                             mainAxisAlignment:
@@ -649,21 +667,15 @@ class PdfGenerator {
                             children: [
                               pw.Text(
                                 '${woSettings?.namaDiskon ?? "Diskon Spesial"}:',
-                                style: pw.TextStyle(
-                                  color: diskonBerkahNPT < 0
-                                      ? PdfColors.red800
-                                      : PdfColors.green800,
+                                style: const pw.TextStyle(
+                                  color: PdfColors.green800,
                                 ),
                               ),
                               pw.Text(
-                                diskonBerkahNPT > 0
-                                    ? '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}'
-                                    : '+ Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT.abs())}',
+                                '- Rp ${ThousandSeparatorFormatter.format(diskonBerkahNPT)}',
                                 style: pw.TextStyle(
                                   fontWeight: pw.FontWeight.bold,
-                                  color: diskonBerkahNPT < 0
-                                      ? PdfColors.red800
-                                      : PdfColors.green800,
+                                  color: PdfColors.green800,
                                 ),
                               ),
                             ],

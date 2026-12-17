@@ -813,7 +813,8 @@ class DbHelper {
   Future<List<Map<String, dynamic>>> getAcaraListWithKlien() async {
     Database db = await instance.database;
     final String query = '''
-      SELECT a.*, k.nama_pria, k.nama_wanita 
+      SELECT a.*, k.nama_pria, k.nama_wanita,
+        COALESCE((SELECT SUM(nominal) FROM riwayat_termin WHERE acara_id = a.id), 0) AS total_dibayar
       FROM acara a 
       JOIN master_klien k ON a.klien_id = k.id
     ''';
@@ -882,6 +883,69 @@ class DbHelper {
       where: 'id = ?',
       whereArgs: [detail.id],
     );
+  }
+
+  Future<int> updateAcaraChildItemTransaction({
+    required AcaraDetailItemModel existingDetail,
+    required int vendorId,
+    required String newItemName,
+    required int kuantitas,
+    String? satuan,
+    String? catatanItem,
+  }) async {
+    final trimmedName = newItemName.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError('Nama item tidak boleh kosong');
+    }
+    if (kuantitas <= 0) {
+      throw ArgumentError('Kuantitas harus lebih dari 0');
+    }
+
+    final Database db = await instance.database;
+    return await db.transaction<int>((txn) async {
+      final existingItems = await txn.rawQuery(
+        'SELECT id FROM master_item WHERE vendor_id = ? AND LOWER(TRIM(nama_item)) = ? LIMIT 1',
+        [vendorId, trimmedName.toLowerCase()],
+      );
+      final int resolvedItemId;
+      if (existingItems.isNotEmpty) {
+        resolvedItemId = existingItems.first['id'] as int;
+      } else {
+        resolvedItemId = await txn.insert('master_item', {
+          'vendor_id': vendorId,
+          'nama_item': trimmedName,
+          'harga_dasar': 0,
+          'harga_collab': 0,
+          'harga_publish': 0,
+        });
+      }
+
+      final cleanSatuan = satuan?.trim().isNotEmpty == true
+          ? satuan!.trim()
+          : null;
+      final cleanCatatan = catatanItem?.trim().isNotEmpty == true
+          ? catatanItem!.trim()
+          : null;
+
+      await txn.update(
+        'acara_detail_item',
+        {
+          'item_id': resolvedItemId,
+          'harga_deal': 0,
+          'harga_collab': 0,
+          'harga_publish': 0,
+          'paket_vendor_ref_id': existingDetail.paketVendorRefId,
+          'is_paket_parent': 0,
+          'kuantitas': kuantitas,
+          'satuan': cleanSatuan,
+          'catatan_item': cleanCatatan,
+        },
+        where: 'id = ?',
+        whereArgs: [existingDetail.id],
+      );
+
+      return resolvedItemId;
+    });
   }
 
   Future<
@@ -1394,6 +1458,20 @@ class DbHelper {
       [acaraId],
     );
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<int> updateTermin(TerminModel termin) async {
+    Database db = await instance.database;
+    return await db.update(
+      'riwayat_termin',
+      {
+        'nominal': termin.nominal,
+        'tanggal_bayar': termin.tanggalBayar.toIso8601String(),
+        'keterangan': termin.keterangan,
+      },
+      where: 'id = ?',
+      whereArgs: [termin.id],
+    );
   }
 
   Future<int> deleteTermin(int id) async {

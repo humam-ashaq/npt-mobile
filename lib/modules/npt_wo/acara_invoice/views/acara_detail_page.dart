@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
 import 'package:npt_mobile/core/utils/pdf_generator.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_detail_item_model.dart';
+import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_model.dart';
+import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/termin_model.dart';
 import 'package:npt_mobile/utils/thousand_formatter.dart';
 
 class AcaraDetailPage extends StatefulWidget {
@@ -27,11 +29,99 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
   late int acaraId;
   bool _isSummaryExpanded = false;
 
+  final TextEditingController _marginCtrl = TextEditingController();
+  final FocusNode _marginFocusNode = FocusNode();
+  int? _syncedMarginValue;
+  String? _syncedMarginType;
+  bool _isMarginDirty = false;
+  bool _isSyncingMargin = false;
+  Future<void>? _pendingMarginSave;
+
   @override
   void initState() {
     super.initState();
     acaraId = Get.arguments as int;
+    _marginFocusNode.addListener(_onMarginFocusChanged);
+    _marginCtrl.addListener(_onMarginTextChanged);
     controller.loadAcaraDetail(acaraId);
+  }
+
+  @override
+  void dispose() {
+    _marginFocusNode.removeListener(_onMarginFocusChanged);
+    _marginCtrl.removeListener(_onMarginTextChanged);
+    _marginFocusNode.dispose();
+    _marginCtrl.dispose();
+    super.dispose();
+  }
+
+  void _syncMarginFieldIfNeeded(AcaraModel acara) {
+    final int dbMargin = acara.marginWo ?? 0;
+    if (_syncedMarginValue == dbMargin &&
+        _syncedMarginType == acara.tipeMargin) {
+      return;
+    }
+    if (_marginFocusNode.hasFocus) return;
+
+    final formatted = ThousandSeparatorFormatter.format(dbMargin);
+    _syncedMarginValue = dbMargin;
+    _syncedMarginType = acara.tipeMargin;
+    _isMarginDirty = false;
+    _isSyncingMargin = true;
+    _marginCtrl.value = TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+    _isSyncingMargin = false;
+  }
+
+  void _onMarginTextChanged() {
+    if (_isSyncingMargin) return;
+    final acara = controller.currentAcara.value;
+    if (acara == null) return;
+    final parsed = ThousandSeparatorFormatter.parse(_marginCtrl.text);
+    final dirty = parsed != (acara.marginWo ?? 0);
+    if (dirty != _isMarginDirty && mounted) {
+      setState(() {
+        _isMarginDirty = dirty;
+      });
+    }
+  }
+
+  void _onMarginFocusChanged() {
+    if (!_marginFocusNode.hasFocus) {
+      _flushMarginIfDirty();
+    }
+  }
+
+  Future<void> _flushMarginIfDirty() {
+    if (_pendingMarginSave != null) {
+      return _pendingMarginSave!;
+    }
+    final acara = controller.currentAcara.value;
+    if (acara == null) return Future.value();
+    final parsed = ThousandSeparatorFormatter.parse(_marginCtrl.text);
+    final saved = acara.marginWo ?? 0;
+    if (parsed == saved) {
+      if (_isMarginDirty && mounted) {
+        setState(() {
+          _isMarginDirty = false;
+        });
+      }
+      return Future.value();
+    }
+    _syncedMarginValue = parsed;
+    _syncedMarginType = acara.tipeMargin;
+    if (mounted) {
+      setState(() {
+        _isMarginDirty = false;
+      });
+    }
+    final future = controller.updateMargin(acaraId, parsed, acara.tipeMargin);
+    _pendingMarginSave = future.whenComplete(() {
+      _pendingMarginSave = null;
+    });
+    return _pendingMarginSave!;
   }
 
   @override
@@ -276,6 +366,85 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                                           ],
                                         ),
                                         const Divider(),
+                                        Builder(
+                                          builder: (_) {
+                                            final int dibayar =
+                                                controller.totalDibayar.value;
+                                            final int sisa =
+                                                controller.hargaJualDeal.value -
+                                                dibayar;
+                                            return Column(
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    const Expanded(
+                                                      child: Text(
+                                                        'Total Dibayar',
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Flexible(
+                                                      child: Text(
+                                                        'Rp ${ThousandSeparatorFormatter.format(dibayar)}',
+                                                        textAlign:
+                                                            TextAlign.end,
+                                                        style: TextStyle(
+                                                          color: Colors
+                                                              .green
+                                                              .shade700,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        sisa >= 0
+                                                            ? 'Sisa Tagihan'
+                                                            : 'Lebih Bayar',
+                                                        style: const TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Flexible(
+                                                      child: Text(
+                                                        'Rp ${ThousandSeparatorFormatter.format(sisa.abs())}',
+                                                        textAlign:
+                                                            TextAlign.end,
+                                                        style: TextStyle(
+                                                          color: sisa <= 0
+                                                              ? Colors
+                                                                    .green
+                                                                    .shade700
+                                                              : Colors
+                                                                    .orange
+                                                                    .shade800,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                        const Divider(),
                                         Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceBetween,
@@ -466,6 +635,21 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                         final itemMaster = itemCtrl.itemList.firstWhereOrNull(
                           (i) => i.id == detail.itemId,
                         );
+                        final pv = paketVendorCtrl.paketVendorList
+                            .firstWhereOrNull(
+                              (p) => p.id == detail.paketVendorRefId,
+                            );
+                        final int? resolvedVendorId =
+                            itemMaster?.vendorId ?? pv?.vendorId;
+                        final String qtyPart =
+                            (detail.satuan != null && detail.satuan!.isNotEmpty)
+                            ? '${detail.kuantitas} ${detail.satuan}'
+                            : (detail.kuantitas > 1
+                                  ? 'Qty: ${detail.kuantitas}'
+                                  : '');
+                        final String notePart =
+                            detail.catatanItem?.trim() ?? '';
+
                         return Container(
                           margin: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -492,26 +676,69 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                               '• ${itemMaster?.namaItem ?? "Unknown"}',
                               style: const TextStyle(fontSize: 14),
                             ),
-                            subtitle: Text(
-                              (detail.satuan != null &&
-                                      detail.satuan!.isNotEmpty)
-                                  ? '(Item Printilan) | ${detail.kuantitas} ${detail.satuan}'
-                                  : (detail.kuantitas > 1
-                                        ? '(Item Printilan) | Qty: ${detail.kuantitas}'
-                                        : '(Item Printilan)'),
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 13,
-                              ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  qtyPart.isNotEmpty
+                                      ? '(Item Printilan) | $qtyPart'
+                                      : '(Item Printilan)',
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                if (notePart.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      'Catatan: $notePart',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 12,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () {
-                                controller.removeItemFromAcara(
-                                  detail.id!,
-                                  acaraId,
-                                );
-                              },
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit,
+                                    color: Color(0xFF0F3D68),
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Edit Item Printilan',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: resolvedVendorId == null
+                                      ? null
+                                      : () => _showEditChildItemSheet(
+                                          context,
+                                          detail: detail,
+                                          initialName:
+                                              itemMaster?.namaItem ?? '',
+                                          vendorId: resolvedVendorId,
+                                        ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Hapus Item Printilan',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    controller.removeItemFromAcara(
+                                      detail.id!,
+                                      acaraId,
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -574,6 +801,8 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
               },
             );
           }
+
+          _syncMarginFieldIfNeeded(acara);
 
           return ListView(
             padding: const EdgeInsets.only(bottom: 80),
@@ -648,9 +877,20 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                             ],
                             onChanged: (val) {
                               if (val != null) {
+                                final currentMargin =
+                                    ThousandSeparatorFormatter.parse(
+                                      _marginCtrl.text,
+                                    );
+                                _syncedMarginValue = currentMargin;
+                                _syncedMarginType = val;
+                                if (_isMarginDirty && mounted) {
+                                  setState(() {
+                                    _isMarginDirty = false;
+                                  });
+                                }
                                 controller.updateMargin(
                                   acaraId,
-                                  acara.marginWo ?? 0,
+                                  currentMargin,
                                   val,
                                 );
                               }
@@ -660,38 +900,76 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           flex: 4,
-                          child: TextFormField(
-                            key: ValueKey(
-                              '${acara.id}_${acara.marginWo}_${acara.tipeMargin}',
-                            ),
-                            initialValue: ThousandSeparatorFormatter.format(
-                              acara.marginWo ?? 0,
-                            ),
+                          child: TextField(
+                            controller: _marginCtrl,
+                            focusNode: _marginFocusNode,
                             keyboardType: TextInputType.number,
+                            textInputAction: TextInputAction.done,
                             inputFormatters: [ThousandSeparatorFormatter()],
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12,
+                                vertical: 10,
                               ),
                             ),
-                            onFieldSubmitted: (val) {
-                              int margin = ThousandSeparatorFormatter.parse(
-                                val,
-                              );
-                              controller.updateMargin(
-                                acaraId,
-                                margin,
-                                acara.tipeMargin,
-                              );
+                            onSubmitted: (_) {
+                              _marginFocusNode.unfocus();
+                              _flushMarginIfDirty();
                             },
                           ),
                         ),
+                        if (_isMarginDirty) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: 'Simpan Margin',
+                            child: Material(
+                              color: const Color(0xFF0F3D68),
+                              borderRadius: BorderRadius.circular(8),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  _marginFocusNode.unfocus();
+                                  _flushMarginIfDirty();
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 11,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Simpan',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Tekan Enter/Submit pada keyboard untuk menyimpan margin.',
+                      'Margin otomatis tersimpan saat fokus keluar kolom, tekan Enter, atau tombol Simpan.',
                       style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ],
@@ -856,177 +1134,32 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     );
   }
 
-  InputDecoration _inputDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: Colors.grey.shade50,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF0F3D68)),
+  void _showEditChildItemSheet(
+    BuildContext context, {
+    required AcaraDetailItemModel detail,
+    required String initialName,
+    required int vendorId,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _EditChildItemSheet(
+        detail: detail,
+        initialName: initialName,
+        vendorId: vendorId,
       ),
     );
   }
 
-  void _showEditAcaraForm(BuildContext context, dynamic acara) {
-    final tanggalCtrl = TextEditingController(text: acara.tanggalAcara);
-    final waktuCtrl = TextEditingController(text: acara.waktuAcara ?? '');
-    final tempatCtrl = TextEditingController(text: acara.tempatAcara ?? '');
-
+  void _showEditAcaraForm(BuildContext context, AcaraModel acara) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-                  top: 24,
-                  left: 16,
-                  right: 16,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      const Text(
-                        'Edit Informasi Acara',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: tanggalCtrl,
-                        readOnly: true,
-                        decoration: _inputDecoration('Tanggal Acara').copyWith(
-                          suffixIcon: const Icon(
-                            Icons.calendar_today,
-                            color: Color(0xFF0F3D68),
-                          ),
-                        ),
-                        onTap: () async {
-                          DateTime? initialDate;
-                          try {
-                            initialDate = DateTime.parse(tanggalCtrl.text);
-                          } catch (_) {}
-                          DateTime? picked = await showDatePicker(
-                            context: context,
-                            initialDate: initialDate ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2100),
-                          );
-                          if (picked != null) {
-                            tanggalCtrl.text = picked.toIso8601String().split(
-                              'T',
-                            )[0];
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: waktuCtrl,
-                        decoration: _inputDecoration('Waktu Acara').copyWith(
-                          suffixIcon: const Icon(
-                            Icons.access_time,
-                            color: Color(0xFF0F3D68),
-                          ),
-                        ),
-                        onTap: () async {
-                          TimeOfDay? picked = await showTimePicker(
-                            context: context,
-                            initialTime: TimeOfDay.now(),
-                          );
-                          if (picked != null) {
-                            if (!context.mounted) return;
-                            final timeStr = picked.format(context);
-                            // Hybrid approach: We don't overwrite if there's already a range, just append or set start time
-                            if (waktuCtrl.text.isEmpty) {
-                              waktuCtrl.text = timeStr;
-                            } else if (!waktuCtrl.text.contains('-')) {
-                              waktuCtrl.text = timeStr;
-                            }
-                            // If it already contains a range, we let the user manually edit it via the keyboard instead of overriding.
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: tempatCtrl,
-                        decoration: _inputDecoration('Tempat Acara'),
-                      ),
-                      const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: () {
-                          controller.updateAcara(
-                            acara.id,
-                            acara.klienId,
-                            tanggalCtrl.text.trim(),
-                            waktuAcara: waktuCtrl.text.trim().isEmpty
-                                ? null
-                                : waktuCtrl.text.trim(),
-                            tempatAcara: tempatCtrl.text.trim().isEmpty
-                                ? null
-                                : tempatCtrl.text.trim(),
-                            masterPaketId: acara.masterPaketId,
-                          );
-                          Get.back();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F3D68),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Text(
-                          'Simpan Perubahan',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (ctx) => _EditAcaraFormSheet(acara: acara),
     );
   }
 
@@ -1042,17 +1175,30 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Total Dibayar: Rp ${ThousandSeparatorFormatter.format(controller.totalDibayar.value)}'),
-                    if (sisa >= 0)
-                      Text(
-                        'Sisa: Rp ${ThousandSeparatorFormatter.format(sisa)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      )
-                    else
-                      Text(
-                        'Lebih Bayar: Rp ${ThousandSeparatorFormatter.format(sisa.abs())}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+                    Expanded(
+                      child: Text(
+                        'Total Dibayar: Rp ${ThousandSeparatorFormatter.format(controller.totalDibayar.value)}',
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: sisa >= 0
+                          ? Text(
+                              'Sisa: Rp ${ThousandSeparatorFormatter.format(sisa)}',
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          : Text(
+                              'Lebih Bayar: Rp ${ThousandSeparatorFormatter.format(sisa.abs())}',
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
+                            ),
+                    ),
                   ],
                 );
               }),
@@ -1089,40 +1235,81 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                         ],
                       ),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 8,
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                      child: ListTile(
-                        title: Text(
-                          termin.keterangan,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          DateFormatter.format(
-                            termin.tanggalBayar.toIso8601String(),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  termin.keterangan,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  DateFormatter.format(
+                                    termin.tanggalBayar.toIso8601String(),
+                                  ),
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '+ Rp ${ThousandSeparatorFormatter.format(termin.nominal)}',
+                                  style: const TextStyle(
+                                    color: Colors.green,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        trailing: Text(
-                          '+ Rp ${ThousandSeparatorFormatter.format(termin.nominal)}',
-                          style: const TextStyle(
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit,
+                              color: Color(0xFF0F3D68),
+                              size: 20,
+                            ),
+                            tooltip: 'Edit Pembayaran',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _showTerminForm(
+                              context,
+                              totalBiaya,
+                              existingTermin: termin,
+                            ),
                           ),
-                        ),
-                        onLongPress: () {
-                          Get.defaultDialog(
-                            title: 'Hapus Termin',
-                            middleText: 'Hapus pembayaran ini?',
-                            textConfirm: 'Hapus',
-                            textCancel: 'Batal',
-                            confirmTextColor: Colors.white,
-                            onConfirm: () {
-                              controller.removeTermin(termin.id!, acaraId);
-                              Get.back();
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete,
+                              color: Colors.red,
+                              size: 20,
+                            ),
+                            tooltip: 'Hapus Pembayaran',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              Get.defaultDialog(
+                                title: 'Hapus Termin',
+                                middleText: 'Hapus pembayaran ini?',
+                                textConfirm: 'Hapus',
+                                textCancel: 'Batal',
+                                confirmTextColor: Colors.white,
+                                onConfirm: () {
+                                  controller.removeTermin(termin.id!, acaraId);
+                                  Get.back();
+                                },
+                              );
                             },
-                          );
-                        },
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -1136,7 +1323,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
           right: 16,
           child: FloatingActionButton(
             heroTag: 'fabTermin',
-            onPressed: () => _showAddTerminForm(context, totalBiaya),
+            onPressed: () => _showTerminForm(context, totalBiaya),
             child: const Icon(Icons.payment),
           ),
         ),
@@ -1144,173 +1331,30 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     );
   }
 
-  void _showAddTerminForm(BuildContext context, int totalBiaya) {
-    final nominalCtrl = TextEditingController();
-    final keteranganOptions = [
-      'DP',
-      'Termin 1',
-      'Termin 2',
-      'Termin 3',
-      'Pelunasan',
-      'Lainnya',
-    ];
-    String selectedKeterangan = 'DP';
-
+  void _showTerminForm(
+    BuildContext context,
+    int totalBiaya, {
+    TerminModel? existingTermin,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setState) {
-            return Align(
-              alignment: Alignment.bottomCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 500),
-                child: SingleChildScrollView(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(20),
-                      ),
-                    ),
-                    padding: EdgeInsets.only(
-                      top: 24,
-                      left: 16,
-                      right: 16,
-                      bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Tambah Pembayaran',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        TextField(
-                          controller: nominalCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [ThousandSeparatorFormatter()],
-                          decoration: _inputDecoration('Nominal'),
-                        ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          value: selectedKeterangan,
-                          dropdownColor: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          elevation: 4,
-                          icon: const Icon(
-                            Icons.arrow_drop_down,
-                            color: Color(0xFF0F3D68),
-                          ),
-                          decoration: _inputDecoration('Keterangan'),
-                          items: keteranganOptions
-                              .map(
-                                (k) => DropdownMenuItem(
-                                  value: k,
-                                  child: Text(
-                                    k,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => selectedKeterangan = val);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              int nominal = ThousandSeparatorFormatter.parse(
-                                nominalCtrl.text.trim(),
-                              );
-                              if (nominal <= 0) {
-                                Get.snackbar('Error', 'Nominal tidak valid');
-                                return;
-                              }
-
-                              int sisa =
-                                  totalBiaya - controller.totalDibayar.value;
-                              if (nominal > sisa) {
-                                Get.defaultDialog(
-                                  title: 'Peringatan',
-                                  middleText:
-                                      'Nominal melebihi sisa tagihan. Lanjutkan?',
-                                  textConfirm: 'Ya, Lanjutkan',
-                                  textCancel: 'Batal',
-                                  confirmTextColor: Colors.white,
-                                  onConfirm: () {
-                                    controller.addTermin(
-                                      acaraId,
-                                      nominal,
-                                      selectedKeterangan,
-                                    );
-                                    Get.back(); // close dialog
-                                    Get.back(); // close bottom sheet
-                                  },
-                                );
-                              } else {
-                                controller.addTermin(
-                                  acaraId,
-                                  nominal,
-                                  selectedKeterangan,
-                                );
-                                Get.back();
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0F3D68),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Text(
-                              'Simpan Pembayaran',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (ctx) => _TerminFormSheet(
+        acaraId: acaraId,
+        totalBiaya: totalBiaya,
+        existingTermin: existingTermin,
+      ),
     );
   }
 
   Future<void> _printPdf({required bool isInternal}) async {
-    final acara = controller.currentAcara.value!;
+    _marginFocusNode.unfocus();
+    await _flushMarginIfDirty();
+
+    final acara = controller.currentAcara.value;
+    if (acara == null) return;
     final klien = Get.find<KlienController>().klienList.firstWhereOrNull(
       (k) => k.id == acara.klienId,
     );
@@ -1342,6 +1386,975 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
     await Printing.layoutPdf(
       onLayout: (format) => pdfBytes,
       name: '${prefix}_WO_${klien.namaPria}_${acara.id}',
+    );
+  }
+}
+
+const List<String> _kIndonesianShortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String _formatDdMmmYyyy(DateTime dt) {
+  final day = dt.day.toString().padLeft(2, '0');
+  return '$day ${_kIndonesianShortMonths[dt.month - 1]} ${dt.year}';
+}
+
+DateTime? _parseFlexibleAcaraDate(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+
+  final iso = DateTime.tryParse(trimmed);
+  if (iso != null) return iso;
+
+  // Handle 'dd MMM yyyy' / 'd MMM yyyy' (Indonesian or English month names)
+  final spaceParts = trimmed.split(RegExp(r'\s+'));
+  if (spaceParts.length == 3) {
+    final day = int.tryParse(spaceParts[0]);
+    final year = int.tryParse(spaceParts[2]);
+    if (day != null && year != null) {
+      final token = spaceParts[1].toLowerCase();
+      const monthLookup = <String, int>{
+        'jan': 1,
+        'januari': 1,
+        'january': 1,
+        'feb': 2,
+        'februari': 2,
+        'february': 2,
+        'mar': 3,
+        'maret': 3,
+        'march': 3,
+        'apr': 4,
+        'april': 4,
+        'mei': 5,
+        'may': 5,
+        'jun': 6,
+        'juni': 6,
+        'june': 6,
+        'jul': 7,
+        'juli': 7,
+        'july': 7,
+        'agu': 8,
+        'ags': 8,
+        'agustus': 8,
+        'aug': 8,
+        'august': 8,
+        'sep': 9,
+        'sept': 9,
+        'september': 9,
+        'okt': 10,
+        'oktober': 10,
+        'oct': 10,
+        'october': 10,
+        'nov': 11,
+        'november': 11,
+        'des': 12,
+        'desember': 12,
+        'dec': 12,
+        'december': 12,
+      };
+      final month = monthLookup[token];
+      if (month != null && day >= 1 && day <= 31) {
+        return DateTime(year, month, day);
+      }
+    }
+  }
+
+  // Handle 'dd-MM-yyyy'
+  final dashParts = trimmed.split('-');
+  if (dashParts.length == 3) {
+    final day = int.tryParse(dashParts[0]);
+    final month = int.tryParse(dashParts[1]);
+    final year = int.tryParse(dashParts[2]);
+    if (day != null &&
+        month != null &&
+        year != null &&
+        year >= 1900 &&
+        month >= 1 &&
+        month <= 12 &&
+        day >= 1 &&
+        day <= 31) {
+      return DateTime(year, month, day);
+    }
+  }
+
+  return null;
+}
+
+String _formatTimeDot(TimeOfDay t) {
+  final h = t.hour.toString().padLeft(2, '0');
+  final m = t.minute.toString().padLeft(2, '0');
+  return '$h.$m';
+}
+
+TimeOfDay? _parseFlexibleTimeToken(String raw) {
+  final cleaned = raw
+      .trim()
+      .replaceAll(RegExp(r'\b(WIB|WITA|WIT)\b', caseSensitive: false), '')
+      .trim();
+  if (cleaned.isEmpty) return null;
+
+  final match = RegExp(
+    r'^(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?$',
+    caseSensitive: false,
+  ).firstMatch(cleaned);
+  if (match == null) return null;
+
+  int? hour = int.tryParse(match.group(1)!);
+  final int? minute = int.tryParse(match.group(2)!);
+  final String? period = match.group(3)?.toUpperCase();
+  if (hour == null || minute == null || minute < 0 || minute > 59) return null;
+
+  if (period != null) {
+    if (hour < 1 || hour > 12) return null;
+    if (period == 'AM') {
+      hour = hour == 12 ? 0 : hour;
+    } else {
+      hour = hour == 12 ? 12 : hour + 12;
+    }
+  } else if (hour < 0 || hour > 23) {
+    return null;
+  }
+
+  return TimeOfDay(hour: hour, minute: minute);
+}
+
+({TimeOfDay? start, TimeOfDay? end}) _parseWaktuRange(String? raw) {
+  if (raw == null || raw.trim().isEmpty) {
+    return (start: null, end: null);
+  }
+  final parts = raw.split('-');
+  if (parts.length >= 2) {
+    final start = _parseFlexibleTimeToken(parts[0]);
+    final end = _parseFlexibleTimeToken(parts[1]);
+    return (start: start, end: end);
+  }
+  return (start: _parseFlexibleTimeToken(raw), end: null);
+}
+
+InputDecoration _buildSheetInputDecoration(String label, {String? hintText}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hintText,
+    filled: true,
+    fillColor: Colors.grey.shade50,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: Colors.grey.shade300),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: Colors.grey.shade300),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: Color(0xFF0F3D68)),
+    ),
+  );
+}
+
+class _EditAcaraFormSheet extends StatefulWidget {
+  final AcaraModel acara;
+
+  const _EditAcaraFormSheet({required this.acara});
+
+  @override
+  State<_EditAcaraFormSheet> createState() => _EditAcaraFormSheetState();
+}
+
+class _EditAcaraFormSheetState extends State<_EditAcaraFormSheet> {
+  final AcaraController _controller = Get.find<AcaraController>();
+
+  late final TextEditingController _tanggalCtrl;
+  late final TextEditingController _waktuCtrl;
+  late final TextEditingController _tempatCtrl;
+  DateTime? _selectedDate;
+  TimeOfDay? _startTime;
+  TimeOfDay? _endTime;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedDate = _parseFlexibleAcaraDate(widget.acara.tanggalAcara);
+    final initialDateText = _selectedDate != null
+        ? _formatDdMmmYyyy(_selectedDate!)
+        : widget.acara.tanggalAcara;
+    _tanggalCtrl = TextEditingController(text: initialDateText);
+
+    final parsedRange = _parseWaktuRange(widget.acara.waktuAcara);
+    _startTime = parsedRange.start;
+    _endTime = parsedRange.end;
+    _waktuCtrl = TextEditingController(text: widget.acara.waktuAcara ?? '');
+    _tempatCtrl = TextEditingController(text: widget.acara.tempatAcara ?? '');
+  }
+
+  @override
+  void dispose() {
+    _tanggalCtrl.dispose();
+    _waktuCtrl.dispose();
+    _tempatCtrl.dispose();
+    super.dispose();
+  }
+
+  void _syncWaktuTextFromPickers() {
+    if (_startTime != null && _endTime != null) {
+      _waktuCtrl.text =
+          '${_formatTimeDot(_startTime!)} - ${_formatTimeDot(_endTime!)} WIB';
+    } else if (_startTime != null) {
+      _waktuCtrl.text = '${_formatTimeDot(_startTime!)} WIB';
+    } else if (_endTime != null) {
+      _waktuCtrl.text = '${_formatTimeDot(_endTime!)} WIB';
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2101),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = picked;
+        _tanggalCtrl.text = _formatDdMmmYyyy(picked);
+      });
+    }
+  }
+
+  Future<void> _pickStartTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _startTime ?? const TimeOfDay(hour: 7, minute: 0),
+      helpText: 'PILIH JAM MULAI',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _startTime = picked;
+      _syncWaktuTextFromPickers();
+    });
+    if (_endTime == null) {
+      await _pickEndTime();
+    }
+  }
+
+  Future<void> _pickEndTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _endTime ?? const TimeOfDay(hour: 14, minute: 0),
+      helpText: 'PILIH JAM SELESAI',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _endTime = picked;
+      _startTime ??= const TimeOfDay(hour: 7, minute: 0);
+      _syncWaktuTextFromPickers();
+    });
+  }
+
+  Future<void> _onSave() async {
+    if (_isSaving) return;
+    final tgl = _tanggalCtrl.text.trim();
+    if (tgl.isEmpty) {
+      if (Get.overlayContext != null) {
+        Get.snackbar('Validasi', 'Tanggal acara tidak boleh kosong.');
+      }
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    await _controller.updateAcara(
+      widget.acara.id!,
+      widget.acara.klienId,
+      tgl,
+      waktuAcara: _waktuCtrl.text.trim().isEmpty
+          ? null
+          : _waktuCtrl.text.trim(),
+      tempatAcara: _tempatCtrl.text.trim().isEmpty
+          ? null
+          : _tempatCtrl.text.trim(),
+      masterPaketId: widget.acara.masterPaketId,
+    );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Edit Informasi Acara',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _tanggalCtrl,
+                    readOnly: true,
+                    onTap: _pickDate,
+                    decoration: _buildSheetInputDecoration('Tanggal Acara')
+                        .copyWith(
+                          suffixIcon: const Icon(
+                            Icons.calendar_today,
+                            color: Color(0xFF0F3D68),
+                          ),
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickStartTime,
+                          icon: const Icon(Icons.access_time, size: 18),
+                          label: Text(
+                            _startTime != null
+                                ? 'Mulai: ${_formatTimeDot(_startTime!)}'
+                                : 'Jam Mulai',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0F3D68),
+                            side: BorderSide(color: Colors.grey.shade300),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickEndTime,
+                          icon: const Icon(Icons.access_time_filled, size: 18),
+                          label: Text(
+                            _endTime != null
+                                ? 'Selesai: ${_formatTimeDot(_endTime!)}'
+                                : 'Jam Selesai',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0F3D68),
+                            side: BorderSide(color: Colors.grey.shade300),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _waktuCtrl,
+                    decoration: _buildSheetInputDecoration(
+                      'Waktu Acara',
+                      hintText: 'Contoh: 08.00 - 14.00 WIB',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _tempatCtrl,
+                    decoration: _buildSheetInputDecoration('Tempat Acara'),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _onSave,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F3D68),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Simpan Perubahan',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TerminFormSheet extends StatefulWidget {
+  final int acaraId;
+  final int totalBiaya;
+  final TerminModel? existingTermin;
+
+  const _TerminFormSheet({
+    required this.acaraId,
+    required this.totalBiaya,
+    this.existingTermin,
+  });
+
+  @override
+  State<_TerminFormSheet> createState() => _TerminFormSheetState();
+}
+
+class _TerminFormSheetState extends State<_TerminFormSheet> {
+  static const List<String> _presetKeterangan = [
+    'DP',
+    'Termin 1',
+    'Termin 2',
+    'Termin 3',
+    'Pelunasan',
+    'Lainnya',
+  ];
+
+  final AcaraController _controller = Get.find<AcaraController>();
+
+  late final TextEditingController _nominalCtrl;
+  late final TextEditingController _tanggalCtrl;
+  late final TextEditingController _customKeteranganCtrl;
+  late DateTime _selectedDate;
+  late String _selectedKeterangan;
+  bool _isSaving = false;
+
+  bool get _isEdit => widget.existingTermin != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingTermin;
+    _nominalCtrl = TextEditingController(
+      text: existing != null
+          ? ThousandSeparatorFormatter.format(existing.nominal)
+          : '',
+    );
+    _selectedDate = existing?.tanggalBayar ?? DateTime.now();
+    _tanggalCtrl = TextEditingController(text: _formatDdMmmYyyy(_selectedDate));
+
+    if (existing == null) {
+      _selectedKeterangan = 'DP';
+      _customKeteranganCtrl = TextEditingController();
+    } else if (_presetKeterangan.contains(existing.keterangan) &&
+        existing.keterangan != 'Lainnya') {
+      _selectedKeterangan = existing.keterangan;
+      _customKeteranganCtrl = TextEditingController();
+    } else {
+      _selectedKeterangan = 'Lainnya';
+      _customKeteranganCtrl = TextEditingController(text: existing.keterangan);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nominalCtrl.dispose();
+    _tanggalCtrl.dispose();
+    _customKeteranganCtrl.dispose();
+    super.dispose();
+  }
+
+  void _notify(String title, String message) {
+    if (Get.overlayContext != null) {
+      Get.snackbar(title, message);
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _selectedDate.hour,
+          _selectedDate.minute,
+          _selectedDate.second,
+        );
+        _tanggalCtrl.text = _formatDdMmmYyyy(_selectedDate);
+      });
+    }
+  }
+
+  Future<void> _commitSave(int nominal, String keterangan) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    if (_isEdit) {
+      await _controller.updateTermin(
+        TerminModel(
+          id: widget.existingTermin!.id,
+          acaraId: widget.acaraId,
+          nominal: nominal,
+          tanggalBayar: _selectedDate,
+          keterangan: keterangan,
+        ),
+      );
+    } else {
+      await _controller.addTermin(
+        widget.acaraId,
+        nominal,
+        keterangan,
+        tanggalBayar: _selectedDate,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _onSubmit() async {
+    if (_isSaving) return;
+    final int nominal = ThousandSeparatorFormatter.parse(
+      _nominalCtrl.text.trim(),
+    );
+    if (nominal <= 0) {
+      _notify('Error', 'Nominal tidak valid');
+      return;
+    }
+
+    final String finalKeterangan = _selectedKeterangan == 'Lainnya'
+        ? _customKeteranganCtrl.text.trim()
+        : _selectedKeterangan;
+    if (finalKeterangan.isEmpty) {
+      _notify('Validasi', 'Tulis keterangan pembayaran terlebih dahulu.');
+      return;
+    }
+
+    final int paidExcludingEdited =
+        _controller.totalDibayar.value - (widget.existingTermin?.nominal ?? 0);
+    final int sisa = widget.totalBiaya - paidExcludingEdited;
+
+    if (nominal > sisa) {
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Peringatan'),
+          content: const Text('Nominal melebihi sisa tagihan. Lanjutkan?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F3D68),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Ya, Lanjutkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    await _commitSave(nominal, finalKeterangan);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _isEdit ? 'Edit Pembayaran' : 'Tambah Pembayaran',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _nominalCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandSeparatorFormatter()],
+                    decoration: _buildSheetInputDecoration('Nominal'),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _tanggalCtrl,
+                    readOnly: true,
+                    onTap: _pickDate,
+                    decoration: _buildSheetInputDecoration('Tanggal Bayar')
+                        .copyWith(
+                          suffixIcon: const Icon(
+                            Icons.calendar_today,
+                            color: Color(0xFF0F3D68),
+                          ),
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _selectedKeterangan,
+                    dropdownColor: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 4,
+                    icon: const Icon(
+                      Icons.arrow_drop_down,
+                      color: Color(0xFF0F3D68),
+                    ),
+                    decoration: _buildSheetInputDecoration('Keterangan'),
+                    items: _presetKeterangan
+                        .map(
+                          (k) => DropdownMenuItem(
+                            value: k,
+                            child: Text(
+                              k,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedKeterangan = val);
+                      }
+                    },
+                  ),
+                  if (_selectedKeterangan == 'Lainnya') ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _customKeteranganCtrl,
+                      decoration: _buildSheetInputDecoration(
+                        'Keterangan Pembayaran',
+                        hintText: 'Tulis keterangan pembayaran...',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _onSubmit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F3D68),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _isEdit ? 'Simpan Perubahan' : 'Simpan Pembayaran',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditChildItemSheet extends StatefulWidget {
+  final AcaraDetailItemModel detail;
+  final String initialName;
+  final int vendorId;
+
+  const _EditChildItemSheet({
+    required this.detail,
+    required this.initialName,
+    required this.vendorId,
+  });
+
+  @override
+  State<_EditChildItemSheet> createState() => _EditChildItemSheetState();
+}
+
+class _EditChildItemSheetState extends State<_EditChildItemSheet> {
+  final AcaraController _controller = Get.find<AcaraController>();
+
+  late final TextEditingController _namaCtrl;
+  late final TextEditingController _qtyCtrl;
+  late final TextEditingController _satuanCtrl;
+  late final TextEditingController _catatanCtrl;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaCtrl = TextEditingController(text: widget.initialName);
+    _qtyCtrl = TextEditingController(text: widget.detail.kuantitas.toString());
+    _satuanCtrl = TextEditingController(text: widget.detail.satuan ?? '');
+    _catatanCtrl = TextEditingController(text: widget.detail.catatanItem ?? '');
+  }
+
+  @override
+  void dispose() {
+    _namaCtrl.dispose();
+    _qtyCtrl.dispose();
+    _satuanCtrl.dispose();
+    _catatanCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onSave() async {
+    if (_isSaving) return;
+    final trimmedName = _namaCtrl.text.trim();
+    if (trimmedName.isEmpty) {
+      if (Get.overlayContext != null) {
+        Get.snackbar('Validasi', 'Nama item tidak boleh kosong.');
+      }
+      return;
+    }
+    final int qty = int.tryParse(_qtyCtrl.text.trim()) ?? 0;
+    if (qty <= 0) {
+      if (Get.overlayContext != null) {
+        Get.snackbar('Validasi', 'Kuantitas harus lebih dari 0.');
+      }
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    final ok = await _controller.updatePaketChildItemInAcara(
+      existingDetail: widget.detail,
+      vendorId: widget.vendorId,
+      newItemName: trimmedName,
+      kuantitas: qty,
+      satuan: _satuanCtrl.text.trim().isEmpty ? null : _satuanCtrl.text.trim(),
+      catatanItem: _catatanCtrl.text.trim().isEmpty
+          ? null
+          : _catatanCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    if (ok) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Edit Item Printilan',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Perubahan hanya berlaku untuk acara ini dan tidak mengubah template paket.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: _namaCtrl,
+                    decoration: _buildSheetInputDecoration('Nama Item'),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _qtyCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: _buildSheetInputDecoration('Kuantitas'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _satuanCtrl,
+                          decoration: _buildSheetInputDecoration(
+                            'Satuan (Opsional)',
+                            hintText: 'Pax, Unit, m, dll',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _catatanCtrl,
+                    maxLines: 2,
+                    decoration: _buildSheetInputDecoration(
+                      'Catatan Item (Opsional)',
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _onSave,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F3D68),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Simpan Perubahan',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

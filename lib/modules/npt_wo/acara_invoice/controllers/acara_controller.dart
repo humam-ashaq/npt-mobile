@@ -501,11 +501,16 @@ class AcaraController extends GetxController {
     await _recalculateStatus(acaraId);
   }
 
-  Future<void> addTermin(int acaraId, int nominal, String keterangan) async {
+  Future<void> addTermin(
+    int acaraId,
+    int nominal,
+    String keterangan, {
+    DateTime? tanggalBayar,
+  }) async {
     final termin = TerminModel(
       acaraId: acaraId,
       nominal: nominal,
-      tanggalBayar: DateTime.now(),
+      tanggalBayar: tanggalBayar ?? DateTime.now(),
       keterangan: keterangan,
     );
     await DbHelper.instance.insertTermin(termin);
@@ -513,7 +518,14 @@ class AcaraController extends GetxController {
     await loadAcaraDetail(acaraId);
     await loadAcaraList();
   }
-  
+
+  Future<void> updateTermin(TerminModel termin) async {
+    await DbHelper.instance.updateTermin(termin);
+    await _recalculateStatus(termin.acaraId);
+    await loadAcaraDetail(termin.acaraId);
+    await loadAcaraList();
+  }
+
   Future<void> removeTermin(int terminId, int acaraId) async {
     await DbHelper.instance.deleteTermin(terminId);
     await _recalculateStatus(acaraId);
@@ -571,6 +583,49 @@ class AcaraController extends GetxController {
     await _recalculateAll(updatedDetail.acaraId);
     await loadAcaraDetail(updatedDetail.acaraId);
     await loadAcaraList();
+  }
+
+  Future<bool> updatePaketChildItemInAcara({
+    required AcaraDetailItemModel existingDetail,
+    required int vendorId,
+    required String newItemName,
+    required int kuantitas,
+    String? satuan,
+    String? catatanItem,
+  }) async {
+    final trimmedName = newItemName.trim();
+    if (trimmedName.isEmpty) {
+      _showSafeSnackbar('Validasi', 'Nama item tidak boleh kosong.');
+      return false;
+    }
+    if (kuantitas <= 0) {
+      _showSafeSnackbar('Validasi', 'Kuantitas harus lebih dari 0.');
+      return false;
+    }
+
+    try {
+      await DbHelper.instance.updateAcaraChildItemTransaction(
+        existingDetail: existingDetail,
+        vendorId: vendorId,
+        newItemName: trimmedName,
+        kuantitas: kuantitas,
+        satuan: satuan,
+        catatanItem: catatanItem,
+      );
+      if (Get.isRegistered<ItemController>()) {
+        await Get.find<ItemController>().loadItemList();
+      }
+      await _recalculateAll(existingDetail.acaraId);
+      await loadAcaraDetail(existingDetail.acaraId);
+      await loadAcaraList();
+      return true;
+    } on DatabaseException catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan database: $e');
+      return false;
+    } catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan: $e');
+      return false;
+    }
   }
 
   Future<void> deleteAcara(int id) async {

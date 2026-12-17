@@ -12,6 +12,28 @@ class AcaraCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLunas = (acara['status_lunas'] as int) == 1;
     final tanggal = DateFormatter.format(acara['tanggal_acara']?.toString());
+    final int totalBiaya = (acara['total_biaya'] as num?)?.toInt() ?? 0;
+    final int totalDibayar = (acara['total_dibayar'] as num?)?.toInt() ?? 0;
+    final int sisa = totalBiaya - totalDibayar;
+
+    final String balanceText;
+    final Color balanceColor;
+    if (sisa < 0) {
+      balanceText =
+          'Dibayar: Rp ${ThousandSeparatorFormatter.format(totalDibayar)} (Lebih Rp ${ThousandSeparatorFormatter.format(sisa.abs())})';
+      balanceColor = Colors.green.shade700;
+    } else if (isLunas) {
+      balanceText =
+          'Dibayar: Rp ${ThousandSeparatorFormatter.format(totalDibayar)} (Lunas)';
+      balanceColor = Colors.green.shade700;
+    } else if (totalDibayar > 0) {
+      balanceText =
+          'Sisa: Rp ${ThousandSeparatorFormatter.format(sisa)} • Dibayar: Rp ${ThousandSeparatorFormatter.format(totalDibayar)}';
+      balanceColor = Colors.orange.shade800;
+    } else {
+      balanceText = 'Sisa: Rp ${ThousandSeparatorFormatter.format(sisa)}';
+      balanceColor = Colors.orange.shade800;
+    }
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
@@ -82,11 +104,15 @@ class AcaraCard extends StatelessWidget {
                       color: Colors.grey,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Tanggal Acara: $tanggal',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.black87,
+                    Expanded(
+                      child: Text(
+                        'Tanggal Acara: $tanggal',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.black87,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -100,11 +126,38 @@ class AcaraCard extends StatelessWidget {
                       color: Colors.grey,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Total Biaya: Rp ${ThousandSeparatorFormatter.format(acara['total_biaya'] ?? 0)}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.black87,
+                    Expanded(
+                      child: Text(
+                        'Total Biaya: Rp ${ThousandSeparatorFormatter.format(totalBiaya)}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.black87,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.payments_outlined,
+                      size: 14,
+                      color: balanceColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        balanceText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: balanceColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
