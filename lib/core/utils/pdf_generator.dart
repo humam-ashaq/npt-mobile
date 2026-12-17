@@ -13,6 +13,29 @@ import 'package:npt_mobile/modules/npt_wo/profile/models/pengaturan_wo_model.dar
 import 'package:npt_mobile/utils/thousand_formatter.dart';
 
 class PdfGenerator {
+  static String _formatRincianQtySuffix(AcaraDetailItemModel detail) {
+    final String trimmedSatuan = detail.satuan?.trim() ?? '';
+    if (trimmedSatuan.isNotEmpty) {
+      return detail.kuantitas > 1
+          ? ' (${detail.kuantitas} $trimmedSatuan)'
+          : ' ($trimmedSatuan)';
+    }
+    if (detail.kuantitas > 1) {
+      return ' (${detail.kuantitas})';
+    }
+    return '';
+  }
+
+  static int _estimateWrappedLines(String text, int maxCharsPerLine) {
+    if (text.isEmpty) return 1;
+    int totalLines = 0;
+    for (final rawLine in text.split('\n')) {
+      final int len = rawLine.trimRight().length;
+      totalLines += len == 0 ? 1 : ((len - 1) ~/ maxCharsPerLine) + 1;
+    }
+    return totalLines;
+  }
+
   static String _getHariIndonesia(int weekday) {
     switch (weekday) {
       case 1:
@@ -809,7 +832,7 @@ class PdfGenerator {
         header: dynamicHeader,
         build: (pw.Context context) {
           List<pw.Widget> page2Widgets = [];
-          page2Widgets.add(pw.SizedBox(height: 16));
+          page2Widgets.add(pw.SizedBox(height: 12));
 
           final Map<int, List<AcaraDetailItemModel>> vendorGroupedAllItems = {};
           for (var d in details) {
@@ -844,9 +867,18 @@ class PdfGenerator {
           if (vendorGroupedAllItems.isEmpty) {
             page2Widgets.add(pw.Text('Tidak ada rincian item.'));
           } else {
-            List<pw.Widget> vendorBlocks = [];
+            const int columnCount = 3;
+            const double columnGutter = 12.0;
+            const double vendorBlockGap = 10.0;
+            const double itemLineHeight = 10.5;
+            const double noteLineHeight = 9.2;
+            const double maxMasonryBandHeight = 520.0;
 
-            for (var vendorId in vendorGroupedAllItems.keys) {
+            final List<({int order, double estimatedHeight, pw.Widget widget})>
+            vendorBlocks = [];
+
+            int blockOrder = 0;
+            for (final vendorId in vendorGroupedAllItems.keys) {
               final vendor = vendors.firstWhere(
                 (v) => v.id == vendorId,
                 orElse: () => VendorModel(
@@ -857,11 +889,15 @@ class PdfGenerator {
               );
               final items = vendorGroupedAllItems[vendorId]!;
 
-              List<pw.Widget> currentVendorWidgets = [];
+              final List<pw.Widget> currentVendorWidgets = [];
+              final String headerText =
+                  '${vendor.kategori} by ${vendor.namaVendor}';
+              double estimatedHeight =
+                  _estimateWrappedLines(headerText, 36) * itemLineHeight + 4.0;
 
               currentVendorWidgets.add(
                 pw.Text(
-                  '${vendor.kategori} by ${vendor.namaVendor}',
+                  headerText,
                   style: pw.TextStyle(
                     fontWeight: pw.FontWeight.bold,
                     fontSize: 8,
@@ -870,11 +906,14 @@ class PdfGenerator {
               );
               currentVendorWidgets.add(pw.SizedBox(height: 4));
 
-              for (var d in items) {
-                pw.Widget itemTextWidget;
-                String qtyText = d.satuan?.isNotEmpty == true
-                    ? ' (${d.kuantitas} ${d.satuan})'
-                    : ' (${d.kuantitas})';
+              for (int itemIdx = 0; itemIdx < items.length; itemIdx++) {
+                final d = items[itemIdx];
+                final String qtyText = _formatRincianQtySuffix(d);
+
+                late final String itemLineText;
+                late final double leftPadding;
+                late final int maxCharsPerLine;
+
                 if (d.isPaketParent) {
                   final pv = paketVendors.firstWhere(
                     (p) => p.id == d.paketVendorRefId,
@@ -885,13 +924,9 @@ class PdfGenerator {
                       hargaPublish: 0,
                     ),
                   );
-                  itemTextWidget = pw.Padding(
-                    padding: const pw.EdgeInsets.only(left: 12),
-                    child: pw.Text(
-                      '- [Paket] ${pv.namaPaketVendor}$qtyText',
-                      style: const pw.TextStyle(fontSize: 8),
-                    ),
-                  );
+                  itemLineText = '- [Paket] ${pv.namaPaketVendor}$qtyText';
+                  leftPadding = 12;
+                  maxCharsPerLine = 34;
                 } else if (d.paketVendorRefId != null) {
                   final item = masterItems.firstWhere(
                     (i) => i.id == d.itemId,
@@ -903,13 +938,9 @@ class PdfGenerator {
                       hargaPublish: 0,
                     ),
                   );
-                  itemTextWidget = pw.Padding(
-                    padding: const pw.EdgeInsets.only(left: 24),
-                    child: pw.Text(
-                      '- ${item.namaItem}$qtyText',
-                      style: const pw.TextStyle(fontSize: 8),
-                    ),
-                  );
+                  itemLineText = '- ${item.namaItem}$qtyText';
+                  leftPadding = 24;
+                  maxCharsPerLine = 31;
                 } else {
                   final item = masterItems.firstWhere(
                     (i) => i.id == d.itemId,
@@ -921,19 +952,31 @@ class PdfGenerator {
                       hargaPublish: 0,
                     ),
                   );
-                  itemTextWidget = pw.Padding(
-                    padding: const pw.EdgeInsets.only(left: 12),
-                    child: pw.Text(
-                      '- ${item.namaItem}$qtyText',
-                      style: const pw.TextStyle(fontSize: 8),
-                    ),
-                  );
+                  itemLineText = '- ${item.namaItem}$qtyText';
+                  leftPadding = 12;
+                  maxCharsPerLine = 34;
                 }
 
+                estimatedHeight +=
+                    _estimateWrappedLines(itemLineText, maxCharsPerLine) *
+                    itemLineHeight;
+
+                final pw.Widget itemTextWidget = pw.Padding(
+                  padding: pw.EdgeInsets.only(left: leftPadding),
+                  child: pw.Text(
+                    itemLineText,
+                    style: const pw.TextStyle(fontSize: 8),
+                  ),
+                );
+
                 pw.Widget finalItemWidget = itemTextWidget;
-                if (d.catatanItem != null && d.catatanItem!.isNotEmpty) {
-                  final double leftPadding =
-                      d.paketVendorRefId != null && !d.isPaketParent ? 24 : 12;
+                final String trimmedNote = d.catatanItem?.trim() ?? '';
+                if (trimmedNote.isNotEmpty) {
+                  final int noteCharsPerLine = leftPadding >= 24 ? 35 : 38;
+                  estimatedHeight +=
+                      _estimateWrappedLines(trimmedNote, noteCharsPerLine) *
+                      noteLineHeight;
+
                   finalItemWidget = pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
@@ -941,7 +984,7 @@ class PdfGenerator {
                       pw.Padding(
                         padding: pw.EdgeInsets.only(left: leftPadding),
                         child: pw.Text(
-                          d.catatanItem!,
+                          trimmedNote,
                           style: pw.TextStyle(
                             fontSize: 7,
                             fontStyle: pw.FontStyle.italic,
@@ -954,39 +997,114 @@ class PdfGenerator {
                 }
 
                 currentVendorWidgets.add(finalItemWidget);
-                currentVendorWidgets.add(pw.SizedBox(height: 2));
+                if (itemIdx < items.length - 1) {
+                  currentVendorWidgets.add(pw.SizedBox(height: 2));
+                  estimatedHeight += 2.0;
+                }
               }
 
-              vendorBlocks.add(
-                pw.Column(
+              vendorBlocks.add((
+                order: blockOrder++,
+                estimatedHeight: estimatedHeight,
+                widget: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: currentVendorWidgets,
                 ),
-              );
+              ));
             }
 
-            for (int i = 0; i < vendorBlocks.length; i += 3) {
+            // Sort descending by estimated height (tallest first, shortest last)
+            vendorBlocks.sort((a, b) {
+              final cmp = b.estimatedHeight.compareTo(a.estimatedHeight);
+              return cmp != 0 ? cmp : a.order.compareTo(b.order);
+            });
+
+            // Greedily assign each block to the shortest of the 3 column buckets,
+            // splitting into safe page-sized masonry bands if a single band would
+            // exceed the printable height of an A4 page inside pw.MultiPage.
+            final List<List<List<pw.Widget>>> masonryBands = [];
+            List<List<pw.Widget>> currentColumns = List.generate(
+              columnCount,
+              (_) => <pw.Widget>[],
+            );
+            List<double> currentHeights = List<double>.filled(columnCount, 0.0);
+
+            for (final block in vendorBlocks) {
+              int targetCol = 0;
+              for (int c = 1; c < columnCount; c++) {
+                if (currentHeights[c] < currentHeights[targetCol]) {
+                  targetCol = c;
+                }
+              }
+
+              final double addedHeight = currentColumns[targetCol].isEmpty
+                  ? block.estimatedHeight
+                  : vendorBlockGap + block.estimatedHeight;
+
+              if (currentColumns[targetCol].isNotEmpty &&
+                  currentHeights[targetCol] + addedHeight >
+                      maxMasonryBandHeight) {
+                masonryBands.add(currentColumns);
+                currentColumns = List.generate(
+                  columnCount,
+                  (_) => <pw.Widget>[],
+                );
+                currentHeights = List<double>.filled(columnCount, 0.0);
+                targetCol = 0;
+              }
+
+              if (currentColumns[targetCol].isNotEmpty) {
+                currentColumns[targetCol].add(
+                  pw.SizedBox(height: vendorBlockGap),
+                );
+                currentHeights[targetCol] += vendorBlockGap;
+              }
+              currentColumns[targetCol].add(block.widget);
+              currentHeights[targetCol] += block.estimatedHeight;
+            }
+
+            if (currentColumns.any((col) => col.isNotEmpty)) {
+              masonryBands.add(currentColumns);
+            }
+
+            for (int b = 0; b < masonryBands.length; b++) {
+              final bandCols = masonryBands[b];
               page2Widgets.add(
                 pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Expanded(child: vendorBlocks[i]),
-                    pw.SizedBox(width: 8),
                     pw.Expanded(
-                      child: i + 1 < vendorBlocks.length
-                          ? vendorBlocks[i + 1]
-                          : pw.SizedBox(),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: bandCols[0].isNotEmpty
+                            ? bandCols[0]
+                            : [pw.SizedBox()],
+                      ),
                     ),
-                    pw.SizedBox(width: 8),
+                    pw.SizedBox(width: columnGutter),
                     pw.Expanded(
-                      child: i + 2 < vendorBlocks.length
-                          ? vendorBlocks[i + 2]
-                          : pw.SizedBox(),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: bandCols[1].isNotEmpty
+                            ? bandCols[1]
+                            : [pw.SizedBox()],
+                      ),
+                    ),
+                    pw.SizedBox(width: columnGutter),
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: bandCols[2].isNotEmpty
+                            ? bandCols[2]
+                            : [pw.SizedBox()],
+                      ),
                     ),
                   ],
                 ),
               );
-              page2Widgets.add(pw.SizedBox(height: 16));
+              if (b < masonryBands.length - 1) {
+                page2Widgets.add(pw.SizedBox(height: vendorBlockGap));
+              }
             }
           }
 

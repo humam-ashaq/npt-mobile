@@ -5,6 +5,7 @@ import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/acara_detail_item
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/models/termin_model.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/vendor_controller.dart';
+import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_vendor_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/item_controller.dart';
 
@@ -344,37 +345,110 @@ class AcaraController extends GetxController {
     await loadAcaraList();
   }
 
-  Future<void> explodePackageIntoAcara(int acaraId, int paketId) async {
-    final paketItems = await DbHelper.instance.getPaketDetailItems(paketId);
-    
-    int skippedCount = 0;
-    for (final paketItem in paketItems) {
-      try {
-        final masterItem = await DbHelper.instance.getItemById(paketItem.itemId);
-        if (masterItem == null) continue;
-        
-        final detail = AcaraDetailItemModel(
-          acaraId: acaraId,
-          itemId: masterItem.id!,
-          hargaDeal: masterItem.hargaDasar,
-          hargaCollab: masterItem.hargaCollab ?? 0,
-          hargaPublish: masterItem.hargaPublish ?? 0,
+  Future<bool> createAndApplyCustomPaketWo({
+    required int acaraId,
+    required String namaPaketWo,
+    required List<UnifiedServiceDraft> drafts,
+  }) async {
+    final trimmedNama = namaPaketWo.trim();
+    if (trimmedNama.isEmpty) {
+      _showSafeSnackbar('Validasi', 'Nama Paket WO tidak boleh kosong.');
+      return false;
+    }
+    if (drafts.isEmpty) {
+      _showSafeSnackbar(
+        'Validasi',
+        'Minimal tambahkan 1 Paket Vendor ke dalam Paket WO.',
+      );
+      return false;
+    }
+
+    if (Get.isRegistered<PaketController>()) {
+      final exists = Get.find<PaketController>().paketList.any(
+        (p) => p.namaPaket.trim().toLowerCase() == trimmedNama.toLowerCase(),
+      );
+      if (exists) {
+        _showSafeSnackbar(
+          'Nama Paket Sudah Ada',
+          'Paket WO "$trimmedNama" sudah ada di database. Gunakan nama unik atau pilih dari daftar template.',
         );
-        await DbHelper.instance.insertAcaraDetailItem(detail);
-      } on DatabaseException catch (e) {
-        if (e.isUniqueConstraintError()) {
-          skippedCount++; // Item already exists in this event
-        }
+        return false;
       }
     }
-    
-    if (skippedCount > 0) {
-      Get.snackbar('Info', '\$skippedCount item dilewati karena sudah ada di acara ini.');
+
+    try {
+      final result = await DbHelper.instance
+          .createCustomPaketWoAndApplyTransaction(
+            acaraId: acaraId,
+            namaPaketWo: trimmedNama,
+            drafts: drafts,
+          );
+
+      // Reload ALL 4 Master Data controllers FIRST
+      await Future.wait([
+        if (Get.isRegistered<VendorController>())
+          Get.find<VendorController>().loadVendorList(),
+        if (Get.isRegistered<PaketVendorController>())
+          Get.find<PaketVendorController>().loadPaketVendorList(),
+        if (Get.isRegistered<ItemController>())
+          Get.find<ItemController>().loadItemList(),
+        if (Get.isRegistered<PaketController>())
+          Get.find<PaketController>().loadPaketList(),
+      ]);
+
+      await _recalculateAll(acaraId);
+      await loadAcaraDetail(acaraId);
+      await loadAcaraList();
+
+      if (result.skippedCount > 0) {
+        _showSafeSnackbar(
+          'Berhasil',
+          'Paket WO "$trimmedNama" disimpan. ${result.appliedCount} layanan diterapkan (${result.skippedCount} dilewati karena sudah ada di acara).',
+        );
+      } else {
+        _showSafeSnackbar(
+          'Berhasil',
+          'Paket WO "$trimmedNama" berhasil disimpan dan diterapkan ke acara.',
+        );
+      }
+      return true;
+    } on DuplicatePaketWoNameException {
+      _showSafeSnackbar(
+        'Nama Paket Sudah Ada',
+        'Paket WO "$trimmedNama" sudah ada di database. Gunakan nama unik atau pilih dari daftar template.',
+      );
+      return false;
+    } on DatabaseException catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan database: $e');
+      return false;
+    } catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan: $e');
+      return false;
     }
-    
-    await _recalculateAll(acaraId);
-    await loadAcaraDetail(acaraId);
-    await loadAcaraList();
+  }
+
+  Future<void> explodePackageIntoAcara(int acaraId, int paketId) async {
+    try {
+      final result = await DbHelper.instance.explodePaketWoToAcaraTransaction(
+        acaraId: acaraId,
+        paketId: paketId,
+      );
+
+      await _recalculateAll(acaraId);
+      await loadAcaraDetail(acaraId);
+      await loadAcaraList();
+
+      if (result.skippedCount > 0) {
+        _showSafeSnackbar(
+          'Info',
+          '${result.skippedCount} layanan/item dilewati karena sudah ada di acara ini.',
+        );
+      }
+    } on DatabaseException catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan database: $e');
+    } catch (e) {
+      _showSafeSnackbar('Error', 'Terjadi kesalahan: $e');
+    }
   }
 
   Future<void> removeItemFromAcara(int detailId, int acaraId) async {

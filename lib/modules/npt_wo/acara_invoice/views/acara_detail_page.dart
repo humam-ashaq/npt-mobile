@@ -6,6 +6,7 @@ import 'package:npt_mobile/modules/npt_wo/master_data/controllers/item_controlle
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/vendor_controller.dart';
 import 'package:npt_mobile/utils/date_formatter.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/klien_controller.dart';
+import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/paket_vendor_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/profile/controllers/pengaturan_wo_controller.dart';
 import 'package:flutter/services.dart';
@@ -707,11 +708,141 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
           child: FloatingActionButton(
             heroTag: 'fabAddItem',
             backgroundColor: const Color(0xFF0F3D68),
-            onPressed: () => _showUnifiedAddServiceSheet(context),
+            onPressed: () => _showAddOptionsSheet(context),
             child: const Icon(Icons.add, color: Colors.white),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildOptionTile(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: const Color(0xFF0F3D68)),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddOptionsSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: SingleChildScrollView(
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Tambah ke Acara',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _buildOptionTile(
+                      Icons.inventory,
+                      'Tambah Paket WO',
+                      'Pilih template paketan all-in dari WO',
+                      () {
+                        Navigator.of(ctx).pop();
+                        _showPaketPicker(context);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildOptionTile(
+                      Icons.business_center,
+                      'Tambah Layanan / Paket',
+                      'Tambah layanan/paket vendor atau input custom',
+                      () {
+                        Navigator.of(ctx).pop();
+                        _showUnifiedAddServiceSheet(context);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showPaketPicker(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _UnifiedAddPaketWoSheet(acaraId: acaraId),
     );
   }
 
@@ -1218,6 +1349,7 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
 class _DraftItemEntry {
   final int? existingItemId;
   final TextEditingController nameCtrl;
+  final FocusNode focusNode;
   final bool isExistingFromPaket;
   bool isIncluded;
   final int kuantitas;
@@ -1230,14 +1362,838 @@ class _DraftItemEntry {
     this.isIncluded = true,
     this.kuantitas = 1,
     this.satuan,
-  }) : nameCtrl = TextEditingController(text: initialName);
+  }) : nameCtrl = TextEditingController(text: initialName),
+       focusNode = FocusNode();
 
   void dispose() {
     nameCtrl.dispose();
+    focusNode.dispose();
   }
 }
 
-class _UnifiedAddServiceSheet extends StatefulWidget {
+class _UnifiedAddPaketWoSheet extends StatefulWidget {
+  final int acaraId;
+
+  const _UnifiedAddPaketWoSheet({required this.acaraId});
+
+  @override
+  State<_UnifiedAddPaketWoSheet> createState() =>
+      _UnifiedAddPaketWoSheetState();
+}
+
+class _UnifiedAddPaketWoSheetState extends State<_UnifiedAddPaketWoSheet> {
+  static const int _kCustomPaketWoId = -1;
+
+  final AcaraController _acaraCtrl = Get.find<AcaraController>();
+  final PaketController _paketCtrl = Get.find<PaketController>();
+
+  final ScrollController _mainScrollCtrl = ScrollController();
+  final ScrollController _subFormScrollCtrl = ScrollController();
+  final TextEditingController _namaPaketWoCtrl = TextEditingController();
+
+  int? _selectedPaketWoId;
+  bool _isAddingVendorPackage = false;
+  bool _isLoadingPreview = false;
+  bool _isSubmitting = false;
+  int _previewLoadToken = 0;
+
+  List<Map<String, dynamic>> _previewPaketVendors = [];
+  List<Map<String, dynamic>> _previewLegacyItems = [];
+  final List<UnifiedServiceDraft> _stagedDrafts = [];
+
+  bool get _isCustomMode => _selectedPaketWoId == _kCustomPaketWoId;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_paketCtrl.paketList.isEmpty) {
+      _selectedPaketWoId = _kCustomPaketWoId;
+    }
+  }
+
+  @override
+  void dispose() {
+    _mainScrollCtrl.dispose();
+    _subFormScrollCtrl.dispose();
+    _namaPaketWoCtrl.dispose();
+    super.dispose();
+  }
+
+  void _notify(String title, String message) {
+    if (Get.overlayContext != null) {
+      Get.snackbar(title, message);
+    }
+  }
+
+  InputDecoration _inputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.grey.shade50,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFF0F3D68)),
+      ),
+    );
+  }
+
+  void _switchToAddVendorPackageView() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _isAddingVendorPackage = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_subFormScrollCtrl.hasClients) {
+        _subFormScrollCtrl.jumpTo(0);
+      }
+    });
+  }
+
+  void _returnToMainView({UnifiedServiceDraft? addedDraft}) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      if (addedDraft != null) {
+        _stagedDrafts.add(addedDraft);
+      }
+      _isAddingVendorPackage = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_mainScrollCtrl.hasClients) {
+        _mainScrollCtrl.jumpTo(0);
+      }
+    });
+  }
+
+  Future<void> _onSelectExistingPaketWo(int paketId) async {
+    final token = ++_previewLoadToken;
+    setState(() {
+      _selectedPaketWoId = paketId;
+      _isLoadingPreview = true;
+      _previewPaketVendors = [];
+      _previewLegacyItems = [];
+    });
+
+    final results = await Future.wait([
+      DbHelper.instance.getPaketVendorJoined(paketId),
+      DbHelper.instance.getPaketItemsJoined(paketId),
+    ]);
+    if (!mounted || token != _previewLoadToken) return;
+
+    setState(() {
+      _previewPaketVendors = results[0];
+      _previewLegacyItems = results[1];
+      _isLoadingPreview = false;
+    });
+  }
+
+  Future<void> _onApplyExistingPaketWo() async {
+    if (_isSubmitting || _selectedPaketWoId == null || _isCustomMode) return;
+    final paket = _paketCtrl.paketList.firstWhereOrNull(
+      (p) => p.id == _selectedPaketWoId,
+    );
+    if (paket == null) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    await _acaraCtrl.explodePackageIntoAcara(widget.acaraId, paket.id!);
+
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+    });
+    Navigator.of(context).pop();
+    _notify(
+      'Berhasil',
+      'Paket "${paket.namaPaket}" berhasil diterapkan ke acara.',
+    );
+  }
+
+  Future<void> _onSaveAndApplyCustomPaketWo() async {
+    if (_isSubmitting) return;
+
+    final trimmedNama = _namaPaketWoCtrl.text.trim();
+    if (trimmedNama.isEmpty) {
+      _notify('Validasi', 'Nama Paket WO tidak boleh kosong.');
+      return;
+    }
+    if (_stagedDrafts.isEmpty) {
+      _notify(
+        'Validasi',
+        'Minimal tambahkan 1 Paket Vendor ke dalam Paket WO.',
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final ok = await _acaraCtrl.createAndApplyCustomPaketWo(
+      acaraId: widget.acaraId,
+      namaPaketWo: trimmedNama,
+      drafts: List<UnifiedServiceDraft>.unmodifiable(_stagedDrafts),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+    });
+
+    if (ok) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _buildModeAPreviewSection() {
+    final selectedPaket = _paketCtrl.paketList.firstWhereOrNull(
+      (p) => p.id == _selectedPaketWoId,
+    );
+    if (selectedPaket == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Rincian Isi Paket WO',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF0F3D68),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Rp ${ThousandSeparatorFormatter.format(selectedPaket.hargaPaket)}',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 18),
+              if (_isLoadingPreview)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else if (_previewPaketVendors.isEmpty &&
+                  _previewLegacyItems.isEmpty)
+                Text(
+                  'Template Paket WO ini belum memiliki isi layanan.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.grey.shade600,
+                  ),
+                )
+              else ...[
+                ..._previewPaketVendors.map((pv) {
+                  final pvId = pv['paket_vendor_id'] as int;
+                  final alreadyInAcara = _acaraCtrl.isPaketVendorInCurrentAcara(
+                    pvId,
+                  );
+                  final kat = (pv['vendor_kategori'] as String?) ?? '';
+                  final prefix = kat.isNotEmpty ? '[$kat] ' : '';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.business_center_outlined,
+                          size: 16,
+                          color: Color(0xFF0F3D68),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$prefix${pv['nama_paket_vendor'] ?? '-'}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                'Vendor: ${pv['vendor_name'] ?? '-'} • Jual: Rp ${ThousandSeparatorFormatter.format((pv['harga_publish'] as int?) ?? 0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (alreadyInAcara)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade100,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Sudah ada',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.orange.shade900,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
+                ..._previewLegacyItems.map((item) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.category_outlined,
+                          size: 16,
+                          color: Colors.blueGrey,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${item['nama_item'] ?? '-'}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                'Vendor: ${item['vendor_name'] ?? '-'} • Jual: Rp ${ThousandSeparatorFormatter.format((item['harga_publish'] as int?) ?? 0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _isSubmitting ? null : _onApplyExistingPaketWo,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F3D68),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Terapkan ke Acara',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModeBCustomBuilderSection() {
+    final totalCollab = _stagedDrafts.fold<int>(
+      0,
+      (sum, d) => sum + d.subtotalCollab,
+    );
+    final totalPublish = _stagedDrafts.fold<int>(
+      0,
+      (sum, d) => sum + d.subtotalPublish,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _namaPaketWoCtrl,
+          decoration: _inputDecoration('Nama Paket WO Baru'),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Daftar Paket Vendor dalam Paket WO',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        if (_stagedDrafts.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Text(
+              'Belum ada Paket Vendor di dalam Paket WO ini. Tekan "+ Tambah Paket Vendor" untuk memilih atau membuat baru.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+          )
+        else
+          ...List.generate(_stagedDrafts.length, (index) {
+            final draft = _stagedDrafts[index];
+            final qtyLabel =
+                (draft.satuan != null && draft.satuan!.isNotEmpty)
+                ? ' • ${draft.kuantitas} ${draft.satuan}'
+                : (draft.kuantitas > 1 ? ' • Qty: ${draft.kuantitas}' : '');
+            final itemCountLabel = draft.draftItems.isNotEmpty
+                ? ' • ${draft.draftItems.length} item'
+                : '';
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '[${draft.kategori}] ${draft.displayPaketName}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            if (draft.isCustomPaket) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'Baru',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0F3D68),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Vendor: ${draft.displayVendorName}$itemCountLabel$qtyLabel',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Beli: Rp ${ThousandSeparatorFormatter.format(draft.subtotalCollab)} | Jual: Rp ${ThousandSeparatorFormatter.format(draft.subtotalPublish)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: Colors.red,
+                    ),
+                    tooltip: 'Hapus Paket Vendor',
+                    onPressed: () {
+                      setState(() {
+                        _stagedDrafts.removeAt(index);
+                      });
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _switchToAddVendorPackageView,
+          icon: const Icon(Icons.add_circle_outline, size: 18),
+          label: const Text(
+            '+ Tambah Paket Vendor',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF0F3D68),
+            side: const BorderSide(color: Color(0xFF0F3D68)),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        ),
+        if (_stagedDrafts.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.blue.shade100),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total Modal (Collab):',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Rp ${ThousandSeparatorFormatter.format(totalCollab)}',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total Harga Paket WO (Publish):',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Rp ${ThousandSeparatorFormatter.format(totalPublish)}',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green.shade800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _isSubmitting ? null : _onSaveAndApplyCustomPaketWo,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F3D68),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Simpan & Terapkan ke Acara',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disallowedIds = _stagedDrafts
+        .where((d) => d.existingPaketVendorId != null)
+        .map((d) => d.existingPaketVendorId!)
+        .toSet();
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: _isAddingVendorPackage
+                ? SingleChildScrollView(
+                    key: const ValueKey('paketWoSubFormScroll'),
+                    controller: _subFormScrollCtrl,
+                    child: _UnifiedServiceFormBody(
+                      acaraId: widget.acaraId,
+                      title: 'Tambah Paket Vendor ke Paket WO',
+                      submitLabel: 'Tambahkan ke Paket WO',
+                      onBack: () => _returnToMainView(),
+                      disallowedExistingPaketVendorIds: disallowedIds,
+                      onDraftSubmitted: (draft) =>
+                          _returnToMainView(addedDraft: draft),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    key: const ValueKey('paketWoMainScroll'),
+                    controller: _mainScrollCtrl,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade300,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Tambah Paket WO',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Obx(() {
+                          final pakets = _paketCtrl.paketList;
+                          final isDbEmpty = pakets.isEmpty;
+                          final validSelected =
+                              (_selectedPaketWoId == _kCustomPaketWoId ||
+                                  (_selectedPaketWoId != null &&
+                                      pakets.any(
+                                        (p) => p.id == _selectedPaketWoId,
+                                      )))
+                              ? _selectedPaketWoId
+                              : (isDbEmpty ? _kCustomPaketWoId : null);
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (isDbEmpty) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.blue.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Colors.blue.shade200,
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.info_outline,
+                                        size: 18,
+                                        color: Color(0xFF0F3D68),
+                                      ),
+                                      SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Belum ada Paket WO di database. Buat Paket WO baru di bawah untuk menyimpan otomatis & menerapkan ke acara ini.',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF0F3D68),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              DropdownButtonFormField<int>(
+                                value: validSelected,
+                                isExpanded: true,
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                elevation: 4,
+                                icon: const Icon(
+                                  Icons.arrow_drop_down,
+                                  color: Color(0xFF0F3D68),
+                                ),
+                                decoration: _inputDecoration('Pilih Paket WO'),
+                                items: [
+                                  ...pakets.map(
+                                    (p) => DropdownMenuItem<int>(
+                                      value: p.id,
+                                      child: Text(
+                                        '${p.namaPaket} (Rp ${ThousandSeparatorFormatter.format(p.hargaPaket)})',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const DropdownMenuItem<int>(
+                                    value: _kCustomPaketWoId,
+                                    child: Text(
+                                      '+ Custom (Buat Paket WO Baru)',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF0F3D68),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (val) {
+                                  if (val == null) return;
+                                  if (val == _kCustomPaketWoId) {
+                                    setState(() {
+                                      _previewLoadToken++;
+                                      _isLoadingPreview = false;
+                                      _selectedPaketWoId = _kCustomPaketWoId;
+                                    });
+                                  } else {
+                                    _onSelectExistingPaketWo(val);
+                                  }
+                                },
+                              ),
+                            ],
+                          );
+                        }),
+                        const SizedBox(height: 16),
+                        if (_isCustomMode)
+                          _buildModeBCustomBuilderSection()
+                        else if (_selectedPaketWoId != null)
+                          _buildModeAPreviewSection()
+                        else
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'Silakan pilih Paket WO yang tersedia atau buat Paket WO baru.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UnifiedAddServiceSheet extends StatelessWidget {
   final int acaraId;
 
   const _UnifiedAddServiceSheet({
@@ -1245,11 +2201,60 @@ class _UnifiedAddServiceSheet extends StatefulWidget {
   });
 
   @override
-  State<_UnifiedAddServiceSheet> createState() =>
-      _UnifiedAddServiceSheetState();
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: AnimatedPadding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: SingleChildScrollView(
+              child: _UnifiedServiceFormBody(
+                acaraId: acaraId,
+                title: 'Tambah Layanan / Paket',
+                submitLabel: 'Simpan Layanan',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
+class _UnifiedServiceFormBody extends StatefulWidget {
+  final int acaraId;
+  final String title;
+  final String submitLabel;
+  final VoidCallback? onBack;
+  final Set<int> disallowedExistingPaketVendorIds;
+  final ValueChanged<UnifiedServiceDraft>? onDraftSubmitted;
+
+  const _UnifiedServiceFormBody({
+    required this.acaraId,
+    required this.title,
+    required this.submitLabel,
+    this.onBack,
+    this.disallowedExistingPaketVendorIds = const {},
+    this.onDraftSubmitted,
+  });
+
+  @override
+  State<_UnifiedServiceFormBody> createState() =>
+      _UnifiedServiceFormBodyState();
+}
+
+class _UnifiedServiceFormBodyState extends State<_UnifiedServiceFormBody> {
   static const String _kCustomOption = '__CUSTOM__';
   static const int _kCustomId = -1;
 
@@ -1284,6 +2289,7 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
   bool _isSaving = false;
   int _paketLoadToken = 0;
 
+  bool get _isDraftMode => widget.onDraftSubmitted != null;
   bool get _isKategoriCustom => _selectedKategori == _kCustomOption;
   bool get _isVendorCustom =>
       _isKategoriCustom || _selectedVendorId == _kCustomId;
@@ -1301,6 +2307,12 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
 
   bool get _isCateringCategory =>
       _effectiveKategori.toLowerCase() == 'catering';
+
+  void _notify(String title, String message) {
+    if (Get.overlayContext != null) {
+      Get.snackbar(title, message);
+    }
+  }
 
   @override
   void initState() {
@@ -1330,17 +2342,30 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
     }
   }
 
-  void _clearDraftList(List<_DraftItemEntry> list) {
-    for (final entry in list) {
-      entry.dispose();
-    }
+  void _clearDraftList(
+    List<_DraftItemEntry> list, {
+    bool deferDispose = false,
+  }) {
+    if (list.isEmpty) return;
+    final removed = List<_DraftItemEntry>.from(list);
     list.clear();
+    if (deferDispose) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final entry in removed) {
+          entry.dispose();
+        }
+      });
+    } else {
+      for (final entry in removed) {
+        entry.dispose();
+      }
+    }
   }
 
   void _resetCustomItemsToSingleEmpty() {
-    _clearDraftList(_customItemRows);
-    _clearDraftList(_dbPaketItems);
-    _clearDraftList(_extraEventItemRows);
+    _clearDraftList(_customItemRows, deferDispose: true);
+    _clearDraftList(_dbPaketItems, deferDispose: true);
+    _clearDraftList(_extraEventItemRows, deferDispose: true);
     _customItemRows.add(_DraftItemEntry());
   }
 
@@ -1398,8 +2423,8 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
       _hargaPublishCtrl.text = ThousandSeparatorFormatter.format(
         paket?.hargaPublish ?? 0,
       );
-      _clearDraftList(_dbPaketItems);
-      _clearDraftList(_extraEventItemRows);
+      _clearDraftList(_dbPaketItems, deferDispose: true);
+      _clearDraftList(_extraEventItemRows, deferDispose: true);
       _isLoadingPaketItems = true;
     });
 
@@ -1407,7 +2432,7 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
     if (!mounted || token != _paketLoadToken) return;
 
     setState(() {
-      _clearDraftList(_dbPaketItems);
+      _clearDraftList(_dbPaketItems, deferDispose: true);
       for (final r in rows) {
         _dbPaketItems.add(
           _DraftItemEntry(
@@ -1424,30 +2449,61 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
     });
   }
 
-  void _addCustomItemRow() {
-    setState(() {
-      _customItemRows.add(_DraftItemEntry());
+  void _focusAndScrollToEntry(_DraftItemEntry entry) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final stillPresent =
+          _customItemRows.contains(entry) ||
+          _extraEventItemRows.contains(entry);
+      if (!stillPresent) return;
+
+      entry.focusNode.requestFocus();
+      final fieldContext = entry.focusNode.context;
+      if (fieldContext != null && fieldContext.mounted) {
+        Scrollable.ensureVisible(
+          fieldContext,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
     });
+  }
+
+  void _addCustomItemRow() {
+    final newEntry = _DraftItemEntry();
+    setState(() {
+      _customItemRows.add(newEntry);
+    });
+    _focusAndScrollToEntry(newEntry);
   }
 
   void _removeCustomItemRow(int index) {
     if (index <= 0 || index >= _customItemRows.length) return;
+    late final _DraftItemEntry removed;
     setState(() {
-      final removed = _customItemRows.removeAt(index);
+      removed = _customItemRows.removeAt(index);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       removed.dispose();
     });
   }
 
   void _addExtraEventItemRow() {
+    final newEntry = _DraftItemEntry();
     setState(() {
-      _extraEventItemRows.add(_DraftItemEntry());
+      _extraEventItemRows.add(newEntry);
     });
+    _focusAndScrollToEntry(newEntry);
   }
 
   void _removeExtraEventItemRow(int index) {
     if (index < 0 || index >= _extraEventItemRows.length) return;
+    late final _DraftItemEntry removed;
     setState(() {
-      final removed = _extraEventItemRows.removeAt(index);
+      removed = _extraEventItemRows.removeAt(index);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       removed.dispose();
     });
   }
@@ -1457,59 +2513,71 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
 
     // 1. Validate Category
     if (_selectedKategori == null) {
-      Get.snackbar('Validasi', 'Silakan pilih Kategori Vendor');
+      _notify('Validasi', 'Silakan pilih Kategori Vendor');
       return;
     }
     final resolvedKategori = _effectiveKategori;
     if (resolvedKategori.isEmpty) {
-      Get.snackbar('Validasi', 'Nama Kategori baru tidak boleh kosong');
+      _notify('Validasi', 'Nama Kategori baru tidak boleh kosong');
       return;
     }
 
     // 2. Validate Vendor
     if (!_isVendorCustom && _selectedVendorId == null) {
-      Get.snackbar('Validasi', 'Silakan pilih Nama Vendor');
+      _notify('Validasi', 'Silakan pilih Nama Vendor');
       return;
     }
     final customVendorName = _customVendorCtrl.text.trim();
     if (_isVendorCustom && customVendorName.isEmpty) {
-      Get.snackbar('Validasi', 'Nama Vendor baru tidak boleh kosong');
+      _notify('Validasi', 'Nama Vendor baru tidak boleh kosong');
       return;
     }
 
     // 3. Validate Paket
     if (!_isPaketCustom && _selectedPaketVendorId == null) {
-      Get.snackbar('Validasi', 'Silakan pilih Nama Paket');
+      _notify('Validasi', 'Silakan pilih Nama Paket');
       return;
     }
     final customPaketName = _customPaketCtrl.text.trim();
     if (_isPaketCustom && customPaketName.isEmpty) {
-      Get.snackbar('Validasi', 'Nama Paket baru tidak boleh kosong');
+      _notify('Validasi', 'Nama Paket baru tidak boleh kosong');
       return;
     }
 
-    // 4. Duplicate PaketVendor check on existing package
-    if (!_isPaketCustom &&
-        _selectedPaketVendorId != null &&
-        _acaraCtrl.isPaketVendorInCurrentAcara(_selectedPaketVendorId!)) {
-      Get.snackbar(
-        'Paket Sudah Ada',
-        'Paket ini sudah ditambahkan ke acara ini. Sesuaikan kuantitas atau gunakan Paket Custom.',
-      );
-      return;
+    // 4. Duplicate PaketVendor checks
+    if (!_isPaketCustom && _selectedPaketVendorId != null) {
+      if (_isDraftMode) {
+        if (widget.disallowedExistingPaketVendorIds.contains(
+          _selectedPaketVendorId!,
+        )) {
+          _notify(
+            'Paket Sudah Ditambahkan',
+            'Paket Vendor ini sudah ada di dalam daftar Paket WO yang sedang dibuat.',
+          );
+          return;
+        }
+      } else if (_acaraCtrl.isPaketVendorInCurrentAcara(
+        _selectedPaketVendorId!,
+      )) {
+        _notify(
+          'Paket Sudah Ada',
+          'Paket ini sudah ditambahkan ke acara ini. Sesuaikan kuantitas atau gunakan Paket Custom.',
+        );
+        return;
+      }
     }
 
     // 5. Validate Quantity & Tent dimensions
     final kuantitas = int.tryParse(_kuantitasCtrl.text.trim()) ?? 0;
     if (kuantitas <= 0) {
-      Get.snackbar('Validasi', 'Kuantitas harus lebih dari 0');
+      _notify('Validasi', 'Kuantitas harus lebih dari 0');
       return;
     }
     if (_isTentCategory && _isPerMeter) {
       final p = double.tryParse(_panjangCtrl.text.replaceAll(',', '.')) ?? 0.0;
       final l = double.tryParse(_lebarCtrl.text.replaceAll(',', '.')) ?? 0.0;
       if (p <= 0 || l <= 0) {
-        Get.snackbar('Validasi', 'Panjang dan Lebar harus lebih dari 0');
+        _notify('Validasi', 'Panjang dan Lebar harus lebih dari 0');
         return;
       }
     }
@@ -1555,6 +2623,40 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
       }
     }
 
+    if (_isDraftMode) {
+      final resolvedDisplayVendor = _isVendorCustom
+          ? customVendorName
+          : (_vendorCtrl.vendorList
+                    .firstWhereOrNull((v) => v.id == _selectedVendorId)
+                    ?.namaVendor ??
+                '-');
+      final resolvedDisplayPaket = _isPaketCustom
+          ? customPaketName
+          : (_paketVendorCtrl.paketVendorList
+                    .firstWhereOrNull((p) => p.id == _selectedPaketVendorId)
+                    ?.namaPaketVendor ??
+                '-');
+
+      widget.onDraftSubmitted!(
+        UnifiedServiceDraft(
+          existingVendorId: _isVendorCustom ? null : _selectedVendorId,
+          kategori: resolvedKategori,
+          customVendorName: _isVendorCustom ? customVendorName : null,
+          displayVendorName: resolvedDisplayVendor,
+          existingPaketVendorId: _isPaketCustom ? null : _selectedPaketVendorId,
+          customPaketName: _isPaketCustom ? customPaketName : null,
+          displayPaketName: resolvedDisplayPaket,
+          hargaCollab: hargaCollab,
+          hargaPublish: hargaPublish,
+          kuantitas: kuantitas,
+          satuan: satuan,
+          catatanItem: catatan,
+          draftItems: draftItems,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isSaving = true;
     });
@@ -1597,12 +2699,14 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
           ...List.generate(_customItemRows.length, (index) {
             final row = _customItemRows[index];
             return Padding(
+              key: ObjectKey(row),
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: row.nameCtrl,
+                      focusNode: row.focusNode,
                       decoration: _inputDecoration(
                         'Nama Item Rincian ${index + 1}',
                       ),
@@ -1721,12 +2825,14 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
             ...List.generate(_extraEventItemRows.length, (index) {
               final extra = _extraEventItemRows[index];
               return Padding(
+                key: ObjectKey(extra),
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: extra.nameCtrl,
+                        focusNode: extra.focusNode,
                         decoration: _inputDecoration(
                           'Item Tambahan ${index + 1}',
                         ),
@@ -1783,509 +2889,525 @@ class _UnifiedAddServiceSheetState extends State<_UnifiedAddServiceSheet> {
       labelSatuan = 'Satuan (Ketik: Pax)';
     }
 
-    final isDuplicateSelectedPaket =
+    final isDuplicateInDraft =
+        _isDraftMode &&
+        !_isPaketCustom &&
+        _selectedPaketVendorId != null &&
+        widget.disallowedExistingPaketVendorIds.contains(
+          _selectedPaketVendorId!,
+        );
+
+    final isAlreadyInAcara =
         !_isPaketCustom &&
         _selectedPaketVendorId != null &&
         _acaraCtrl.isPaketVendorInCurrentAcara(_selectedPaketVendorId!);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: AnimatedPadding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
           child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Tambah Layanan / Paket',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // TIER 1, 2, 3 (Reactive to Master Data controllers)
-                  Obx(() {
-                    final allCategories = _vendorCtrl.allCategories;
-                    final validSelectedCategory =
-                        (_selectedKategori == _kCustomOption ||
-                            (_selectedKategori != null &&
-                                allCategories.contains(_selectedKategori)))
-                        ? _selectedKategori
-                        : null;
-
-                    final matchingVendors =
-                        (!_isKategoriCustom && validSelectedCategory != null)
-                        ? (_vendorCtrl.vendorList
-                              .where(
-                                (v) =>
-                                    v.kategori.trim().toLowerCase() ==
-                                    validSelectedCategory.trim().toLowerCase(),
-                              )
-                              .toList()
-                            ..sort(
-                              (a, b) => a.namaVendor.toLowerCase().compareTo(
-                                b.namaVendor.toLowerCase(),
-                              ),
-                            ))
-                        : [];
-
-                    final validSelectedVendorId =
-                        (_selectedVendorId == _kCustomId ||
-                            (_selectedVendorId != null &&
-                                matchingVendors.any(
-                                  (v) => v.id == _selectedVendorId,
-                                )))
-                        ? _selectedVendorId
-                        : null;
-
-                    final matchingPakets =
-                        (!_isVendorCustom && validSelectedVendorId != null)
-                        ? (_paketVendorCtrl.paketVendorList
-                              .where((p) => p.vendorId == validSelectedVendorId)
-                              .toList()
-                            ..sort(
-                              (a, b) => a.namaPaketVendor
-                                  .toLowerCase()
-                                  .compareTo(b.namaPaketVendor.toLowerCase()),
-                            ))
-                        : [];
-
-                    final validSelectedPaketId =
-                        (_selectedPaketVendorId == _kCustomId ||
-                            (_selectedPaketVendorId != null &&
-                                matchingPakets.any(
-                                  (p) => p.id == _selectedPaketVendorId,
-                                )))
-                        ? _selectedPaketVendorId
-                        : null;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 1. Kategori Vendor
-                        DropdownButtonFormField<String>(
-                          value: validSelectedCategory,
-                          dropdownColor: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          elevation: 4,
-                          icon: const Icon(
-                            Icons.arrow_drop_down,
-                            color: Color(0xFF0F3D68),
-                          ),
-                          decoration: _inputDecoration('1. Kategori Vendor'),
-                          items: [
-                            ...allCategories.map(
-                              (cat) => DropdownMenuItem<String>(
-                                value: cat,
-                                child: Text(
-                                  cat,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const DropdownMenuItem<String>(
-                              value: _kCustomOption,
-                              child: Text(
-                                '+ Custom (Input Manual)',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0F3D68),
-                                ),
-                              ),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            setState(() {
-                              _paketLoadToken++;
-                              _isLoadingPaketItems = false;
-                              _selectedKategori = val;
-                              if (val != _kCustomOption) {
-                                _customKategoriCtrl.clear();
-                              }
-                              _customVendorCtrl.clear();
-                              _customPaketCtrl.clear();
-                              _hargaCollabCtrl.clear();
-                              _hargaPublishCtrl.clear();
-                              if (val == _kCustomOption) {
-                                _selectedVendorId = _kCustomId;
-                                _selectedPaketVendorId = _kCustomId;
-                              } else {
-                                _selectedVendorId = null;
-                                _selectedPaketVendorId = null;
-                              }
-                              if (!_isTentCategory && _isPerMeter) {
-                                _isPerMeter = false;
-                                _kuantitasCtrl.text = '1';
-                              }
-                              _resetCustomItemsToSingleEmpty();
-                            });
-                          },
-                        ),
-                        if (_isKategoriCustom) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _customKategoriCtrl,
-                            decoration: _inputDecoration('Nama Kategori Baru'),
-                          ),
-                        ],
-
-                        const SizedBox(height: 16),
-
-                        // 2. Nama Vendor
-                        if (_isKategoriCustom)
-                          TextField(
-                            controller: _customVendorCtrl,
-                            decoration: _inputDecoration('2. Nama Vendor Baru'),
-                          )
-                        else ...[
-                          DropdownButtonFormField<int>(
-                            value: validSelectedVendorId,
-                            dropdownColor: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            elevation: 4,
-                            icon: const Icon(
-                              Icons.arrow_drop_down,
-                              color: Color(0xFF0F3D68),
-                            ),
-                            decoration: _inputDecoration('2. Nama Vendor'),
-                            items: [
-                              ...matchingVendors.map(
-                                (v) => DropdownMenuItem<int>(
-                                  value: v.id,
-                                  child: Text(
-                                    v.namaVendor,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const DropdownMenuItem<int>(
-                                value: _kCustomId,
-                                child: Text(
-                                  '+ Custom (Input Manual)',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F3D68),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: validSelectedCategory == null
-                                ? null
-                                : (val) {
-                                    setState(() {
-                                      _paketLoadToken++;
-                                      _isLoadingPaketItems = false;
-                                      _selectedVendorId = val;
-                                      if (val != _kCustomId) {
-                                        _customVendorCtrl.clear();
-                                      }
-                                      _customPaketCtrl.clear();
-                                      _hargaCollabCtrl.clear();
-                                      _hargaPublishCtrl.clear();
-                                      if (val == _kCustomId) {
-                                        _selectedPaketVendorId = _kCustomId;
-                                      } else {
-                                        _selectedPaketVendorId = null;
-                                      }
-                                      _resetCustomItemsToSingleEmpty();
-                                    });
-                                  },
-                          ),
-                          if (_selectedVendorId == _kCustomId) ...[
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _customVendorCtrl,
-                              decoration: _inputDecoration('Nama Vendor Baru'),
-                            ),
-                          ],
-                        ],
-
-                        const SizedBox(height: 16),
-
-                        // 3. Nama Paket
-                        if (_isVendorCustom)
-                          TextField(
-                            controller: _customPaketCtrl,
-                            decoration: _inputDecoration('3. Nama Paket Baru'),
-                          )
-                        else ...[
-                          DropdownButtonFormField<int>(
-                            value: validSelectedPaketId,
-                            dropdownColor: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            elevation: 4,
-                            icon: const Icon(
-                              Icons.arrow_drop_down,
-                              color: Color(0xFF0F3D68),
-                            ),
-                            decoration: _inputDecoration('3. Nama Paket'),
-                            items: [
-                              ...matchingPakets.map(
-                                (p) => DropdownMenuItem<int>(
-                                  value: p.id,
-                                  child: Text(
-                                    p.namaPaketVendor,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      color: Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const DropdownMenuItem<int>(
-                                value: _kCustomId,
-                                child: Text(
-                                  '+ Custom (Input Manual)',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F3D68),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: validSelectedVendorId == null
-                                ? null
-                                : (val) {
-                                    if (val == null) return;
-                                    if (val == _kCustomId) {
-                                      setState(() {
-                                        _paketLoadToken++;
-                                        _isLoadingPaketItems = false;
-                                        _selectedPaketVendorId = _kCustomId;
-                                        _customPaketCtrl.clear();
-                                        _hargaCollabCtrl.clear();
-                                        _hargaPublishCtrl.clear();
-                                        _resetCustomItemsToSingleEmpty();
-                                      });
-                                    } else {
-                                      _onSelectExistingPaket(val);
-                                    }
-                                  },
-                          ),
-                          if (_selectedPaketVendorId == _kCustomId) ...[
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _customPaketCtrl,
-                              decoration: _inputDecoration('Nama Paket Baru'),
-                            ),
-                          ],
-                        ],
-                      ],
-                    );
-                  }),
-
-                  if (isDuplicateSelectedPaket) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.orange.shade300),
-                      ),
-                      child: Text(
-                        'Paket ini sudah ada di acara ini. Sesuaikan kuantitas pada daftar layanan atau pilih Custom (Input Manual).',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.orange.shade900,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 16),
-
-                  // TIER 4: Rincian Item
-                  _buildTier4ItemsSection(),
-
-                  const SizedBox(height: 16),
-                  const Divider(height: 1),
-                  const SizedBox(height: 16),
-
-                  // PRICING (Attached to Paket)
-                  TextField(
-                    controller: _hargaCollabCtrl,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [ThousandSeparatorFormatter()],
-                    decoration: _inputDecoration(
-                      'Harga Beli Paket / Modal (Collab)',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _hargaPublishCtrl,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [ThousandSeparatorFormatter()],
-                    decoration: _inputDecoration(
-                      'Harga Jual Paket / Pasaran (Publish)',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // QUANTITY, SATUAN & TENT AREA
-                  if (_isTentCategory) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _panjangCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.,]'),
-                              ),
-                            ],
-                            decoration: _inputDecoration('Panjang (m)'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _lebarCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.,]'),
-                              ),
-                            ],
-                            decoration: _inputDecoration('Lebar (m)'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    CheckboxListTile(
-                      title: const Text(
-                        'Harga Meteran (Hitung Luas)',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      value: _isPerMeter,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      onChanged: (val) {
-                        setState(() {
-                          _isPerMeter = val ?? false;
-                          if (_isPerMeter) {
-                            _calculateLuas();
-                          } else {
-                            _kuantitasCtrl.text = '1';
-                          }
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 1,
-                        child: TextField(
-                          controller: _kuantitasCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          readOnly: _isPerMeter && _isTentCategory,
-                          decoration: _inputDecoration(labelKuantitas).copyWith(
-                            fillColor: (_isPerMeter && _isTentCategory)
-                                ? Colors.grey.shade200
-                                : Colors.grey.shade50,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          controller: _satuanCtrl,
-                          decoration: _inputDecoration(labelSatuan),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _catatanCtrl,
-                    maxLines: 2,
-                    decoration: _inputDecoration('Catatan Paket (Opsional)'),
-                  ),
-                  const SizedBox(height: 22),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isSaving ? null : _onSave,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F3D68),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Simpan Layanan',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 14),
+        if (widget.onBack != null)
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back, color: Color(0xFF0F3D68)),
+                tooltip: 'Kembali ke Paket WO',
+                onPressed: widget.onBack,
+              ),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        const SizedBox(height: 20),
+
+        // TIER 1, 2, 3 (Reactive to Master Data controllers)
+        Obx(() {
+          final allCategories = _vendorCtrl.allCategories;
+          final validSelectedCategory =
+              (_selectedKategori == _kCustomOption ||
+                  (_selectedKategori != null &&
+                      allCategories.contains(_selectedKategori)))
+              ? _selectedKategori
+              : null;
+
+          final matchingVendors =
+              (!_isKategoriCustom && validSelectedCategory != null)
+              ? (_vendorCtrl.vendorList
+                    .where(
+                      (v) =>
+                          v.kategori.trim().toLowerCase() ==
+                          validSelectedCategory.trim().toLowerCase(),
+                    )
+                    .toList()
+                  ..sort(
+                    (a, b) => a.namaVendor.toLowerCase().compareTo(
+                      b.namaVendor.toLowerCase(),
+                    ),
+                  ))
+              : [];
+
+          final validSelectedVendorId =
+              (_selectedVendorId == _kCustomId ||
+                  (_selectedVendorId != null &&
+                      matchingVendors.any((v) => v.id == _selectedVendorId)))
+              ? _selectedVendorId
+              : null;
+
+          final matchingPakets =
+              (!_isVendorCustom && validSelectedVendorId != null)
+              ? (_paketVendorCtrl.paketVendorList
+                    .where((p) => p.vendorId == validSelectedVendorId)
+                    .toList()
+                  ..sort(
+                    (a, b) => a.namaPaketVendor.toLowerCase().compareTo(
+                      b.namaPaketVendor.toLowerCase(),
+                    ),
+                  ))
+              : [];
+
+          final validSelectedPaketId =
+              (_selectedPaketVendorId == _kCustomId ||
+                  (_selectedPaketVendorId != null &&
+                      matchingPakets.any(
+                        (p) => p.id == _selectedPaketVendorId,
+                      )))
+              ? _selectedPaketVendorId
+              : null;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Kategori Vendor
+              DropdownButtonFormField<String>(
+                value: validSelectedCategory,
+                dropdownColor: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                elevation: 4,
+                icon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: Color(0xFF0F3D68),
+                ),
+                decoration: _inputDecoration('1. Kategori Vendor'),
+                items: [
+                  ...allCategories.map(
+                    (cat) => DropdownMenuItem<String>(
+                      value: cat,
+                      child: Text(
+                        cat,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const DropdownMenuItem<String>(
+                    value: _kCustomOption,
+                    child: Text(
+                      '+ Custom (Input Manual)',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F3D68),
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  setState(() {
+                    _paketLoadToken++;
+                    _isLoadingPaketItems = false;
+                    _selectedKategori = val;
+                    if (val != _kCustomOption) {
+                      _customKategoriCtrl.clear();
+                    }
+                    _customVendorCtrl.clear();
+                    _customPaketCtrl.clear();
+                    _hargaCollabCtrl.clear();
+                    _hargaPublishCtrl.clear();
+                    if (val == _kCustomOption) {
+                      _selectedVendorId = _kCustomId;
+                      _selectedPaketVendorId = _kCustomId;
+                    } else {
+                      _selectedVendorId = null;
+                      _selectedPaketVendorId = null;
+                    }
+                    if (!_isTentCategory && _isPerMeter) {
+                      _isPerMeter = false;
+                      _kuantitasCtrl.text = '1';
+                    }
+                    _resetCustomItemsToSingleEmpty();
+                  });
+                },
+              ),
+              if (_isKategoriCustom) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _customKategoriCtrl,
+                  decoration: _inputDecoration('Nama Kategori Baru'),
+                ),
+              ],
+
+              const SizedBox(height: 16),
+
+              // 2. Nama Vendor
+              if (_isKategoriCustom)
+                TextField(
+                  controller: _customVendorCtrl,
+                  decoration: _inputDecoration('2. Nama Vendor Baru'),
+                )
+              else ...[
+                DropdownButtonFormField<int>(
+                  value: validSelectedVendorId,
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  elevation: 4,
+                  icon: const Icon(
+                    Icons.arrow_drop_down,
+                    color: Color(0xFF0F3D68),
+                  ),
+                  decoration: _inputDecoration('2. Nama Vendor'),
+                  items: [
+                    ...matchingVendors.map(
+                      (v) => DropdownMenuItem<int>(
+                        value: v.id,
+                        child: Text(
+                          v.namaVendor,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const DropdownMenuItem<int>(
+                      value: _kCustomId,
+                      child: Text(
+                        '+ Custom (Input Manual)',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0F3D68),
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: validSelectedCategory == null
+                      ? null
+                      : (val) {
+                          setState(() {
+                            _paketLoadToken++;
+                            _isLoadingPaketItems = false;
+                            _selectedVendorId = val;
+                            if (val != _kCustomId) {
+                              _customVendorCtrl.clear();
+                            }
+                            _customPaketCtrl.clear();
+                            _hargaCollabCtrl.clear();
+                            _hargaPublishCtrl.clear();
+                            if (val == _kCustomId) {
+                              _selectedPaketVendorId = _kCustomId;
+                            } else {
+                              _selectedPaketVendorId = null;
+                            }
+                            _resetCustomItemsToSingleEmpty();
+                          });
+                        },
+                ),
+                if (_selectedVendorId == _kCustomId) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _customVendorCtrl,
+                    decoration: _inputDecoration('Nama Vendor Baru'),
+                  ),
+                ],
+              ],
+
+              const SizedBox(height: 16),
+
+              // 3. Nama Paket
+              if (_isVendorCustom)
+                TextField(
+                  controller: _customPaketCtrl,
+                  decoration: _inputDecoration('3. Nama Paket Baru'),
+                )
+              else ...[
+                DropdownButtonFormField<int>(
+                  value: validSelectedPaketId,
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  elevation: 4,
+                  icon: const Icon(
+                    Icons.arrow_drop_down,
+                    color: Color(0xFF0F3D68),
+                  ),
+                  decoration: _inputDecoration('3. Nama Paket'),
+                  items: [
+                    ...matchingPakets.map(
+                      (p) => DropdownMenuItem<int>(
+                        value: p.id,
+                        child: Text(
+                          p.namaPaketVendor,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const DropdownMenuItem<int>(
+                      value: _kCustomId,
+                      child: Text(
+                        '+ Custom (Input Manual)',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0F3D68),
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: validSelectedVendorId == null
+                      ? null
+                      : (val) {
+                          if (val == null) return;
+                          if (val == _kCustomId) {
+                            setState(() {
+                              _paketLoadToken++;
+                              _isLoadingPaketItems = false;
+                              _selectedPaketVendorId = _kCustomId;
+                              _customPaketCtrl.clear();
+                              _hargaCollabCtrl.clear();
+                              _hargaPublishCtrl.clear();
+                              _resetCustomItemsToSingleEmpty();
+                            });
+                          } else {
+                            _onSelectExistingPaket(val);
+                          }
+                        },
+                ),
+                if (_selectedPaketVendorId == _kCustomId) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _customPaketCtrl,
+                    decoration: _inputDecoration('Nama Paket Baru'),
+                  ),
+                ],
+              ],
+            ],
+          );
+        }),
+
+        if (isDuplicateInDraft) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.orange.shade300),
+            ),
+            child: Text(
+              'Paket ini sudah ditambahkan ke daftar Paket WO di atas.',
+              style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+            ),
+          ),
+        ] else if (!_isDraftMode && isAlreadyInAcara) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.orange.shade300),
+            ),
+            child: Text(
+              'Paket ini sudah ada di acara ini. Sesuaikan kuantitas pada daftar layanan atau pilih Custom (Input Manual).',
+              style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+            ),
+          ),
+        ] else if (_isDraftMode && isAlreadyInAcara) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.blue.shade200),
+            ),
+            child: const Text(
+              'Info: Paket ini sudah ada di acara ini. Paket akan tetap disimpan ke template Paket WO baru tanpa diduplikasi pada acara ini.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF0F3D68)),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 16),
+
+        // TIER 4: Rincian Item
+        _buildTier4ItemsSection(),
+
+        const SizedBox(height: 16),
+        const Divider(height: 1),
+        const SizedBox(height: 16),
+
+        // PRICING (Attached to Paket)
+        TextField(
+          controller: _hargaCollabCtrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [ThousandSeparatorFormatter()],
+          decoration: _inputDecoration('Harga Beli Paket / Modal (Collab)'),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _hargaPublishCtrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [ThousandSeparatorFormatter()],
+          decoration: _inputDecoration('Harga Jual Paket / Pasaran (Publish)'),
+        ),
+        const SizedBox(height: 14),
+
+        // QUANTITY, SATUAN & TENT AREA
+        if (_isTentCategory) ...[
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _panjangCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: _inputDecoration('Panjang (m)'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _lebarCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: _inputDecoration('Lebar (m)'),
+                ),
+              ),
+            ],
+          ),
+          CheckboxListTile(
+            title: const Text(
+              'Harga Meteran (Hitung Luas)',
+              style: TextStyle(fontSize: 14),
+            ),
+            value: _isPerMeter,
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            onChanged: (val) {
+              setState(() {
+                _isPerMeter = val ?? false;
+                if (_isPerMeter) {
+                  _calculateLuas();
+                } else {
+                  _kuantitasCtrl.text = '1';
+                }
+              });
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: TextField(
+                controller: _kuantitasCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                readOnly: _isPerMeter && _isTentCategory,
+                decoration: _inputDecoration(labelKuantitas).copyWith(
+                  fillColor: (_isPerMeter && _isTentCategory)
+                      ? Colors.grey.shade200
+                      : Colors.grey.shade50,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: _satuanCtrl,
+                decoration: _inputDecoration(labelSatuan),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _catatanCtrl,
+          maxLines: 2,
+          decoration: _inputDecoration('Catatan Paket (Opsional)'),
+        ),
+        const SizedBox(height: 22),
+
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _isSaving ? null : _onSave,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0F3D68),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: _isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    widget.submitLabel,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
