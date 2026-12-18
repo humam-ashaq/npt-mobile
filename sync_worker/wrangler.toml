@@ -1,0 +1,11 @@
+name = "npt-mobile-sync-worker"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "npt-sync-db"
+# TODO: Replace placeholder below with the real database_id output from:
+#   npx wrangler d1 create npt-mobile-sync-db
+database_id = "77524108-6570-4859-afac-b8116a6c8194"
+migrations_dir = "migrations"

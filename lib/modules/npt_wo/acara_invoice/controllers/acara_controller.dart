@@ -118,7 +118,26 @@ class AcaraController extends GetxController {
     final list = await DbHelper.instance.getAcaraListWithKlien();
     for (var map in list) {
       final id = map['id'] as int;
-      await _recalculateAll(id);
+      final acara = await DbHelper.instance.getAcaraById(id);
+      if (acara == null) continue;
+
+      final items = await DbHelper.instance.getAcaraDetailItems(id);
+      final int col = items.fold(
+        0,
+        (sum, item) => sum + (item.hargaCollab * item.kuantitas),
+      );
+      final int margin = acara.marginWo ?? 0;
+      final int calculatedTotal = acara.tipeMargin == 'persentase'
+          ? col + (col * margin ~/ 100)
+          : col + margin;
+      final int totalPaid = await DbHelper.instance.getTotalDibayar(id);
+      final bool expectedLunas =
+          totalPaid >= calculatedTotal && calculatedTotal > 0;
+
+      if (acara.totalBiaya != calculatedTotal ||
+          acara.statusLunas != expectedLunas) {
+        await _recalculateAll(id);
+      }
     }
     await loadAcaraList();
   }

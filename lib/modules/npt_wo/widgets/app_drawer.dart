@@ -33,6 +33,8 @@ class AppDrawer extends StatelessWidget {
             Get.back(); // Close drawer
             if (route == '/main-dashboard') {
               Get.offAllNamed(route);
+            } else if (route == '/sinkronisasi-cloud') {
+              Get.toNamed(route);
             } else {
               Get.offNamed(route);
             }
@@ -133,6 +135,11 @@ class AppDrawer extends StatelessWidget {
                   icon: Icons.settings,
                   title: 'Profil WO',
                   route: '/master-profil-wo',
+                ),
+                _buildMenuItem(
+                  icon: Icons.cloud_sync_outlined,
+                  title: 'Sinkronisasi Cloud',
+                  route: '/sinkronisasi-cloud',
                 ),
               ],
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:npt_mobile/core/sync/widgets/sync_status_action.dart';
 import 'package:npt_mobile/core/widgets/app_watermark.dart';
 
 class MainDashboardPage extends StatelessWidget {
@@ -20,6 +21,8 @@ class MainDashboardPage extends StatelessWidget {
           child: Container(color: const Color(0xFF0F3D68), height: 2),
         ),
         actions: [
+          const SyncStatusAction(),
+          const SizedBox(width: 4),
           Padding(
             padding: const EdgeInsets.only(right: 16.0),
             child: CircleAvatar(

@@ -52,6 +52,10 @@ dependencies:
   camera: ^0.11.2+1
   esc_pos_utils_plus: ^2.0.4
   shared_preferences: ^2.5.3
+  uuid: ^4.5.1
+  dio: ^5.11.1
+  connectivity_plus: ^7.3.1
+  flutter_secure_storage: ^10.3.4
 
 dev_dependencies:
   flutter_test:

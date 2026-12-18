@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:npt_mobile/core/sync/widgets/sync_status_action.dart';
 import 'package:npt_mobile/modules/npt_wo/profile/controllers/pengaturan_wo_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/profile/models/pengaturan_wo_model.dart';
 import 'package:npt_mobile/modules/npt_wo/widgets/app_drawer.dart';
@@ -83,7 +84,10 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
           preferredSize: const Size.fromHeight(2),
           child: Container(color: const Color(0xFF0F3D68), height: 2),
         ),
-        actions: [],
+        actions: const [
+          SyncStatusAction(),
+          SizedBox(width: 6),
+        ],
       ),
       body: Obx(() {
         if (_controller.settings.value == null) {
@@ -96,6 +100,49 @@ class _ProfilWoPageState extends State<ProfilWoPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFF0F3D68).withOpacity(0.1),
+                      child: const Icon(
+                        Icons.cloud_sync_outlined,
+                        color: Color(0xFF0F3D68),
+                      ),
+                    ),
+                    title: const Text(
+                      'Sinkronisasi Cloud',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F3D68),
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Kelola koneksi perangkat & sinkronisasi data antar HP',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      color: Color(0xFF0F3D68),
+                    ),
+                    onTap: () => Get.toNamed('/sinkronisasi-cloud'),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(

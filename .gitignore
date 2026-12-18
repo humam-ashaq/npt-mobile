@@ -46,3 +46,13 @@ app.*.map.json
 
 # Plan
 implementation_plan.md
+
+# Android signing secrets & keystores
+android/key.properties
+**/*.jks
+**/*.keystore
+
+# Cloudflare Sync Worker
+sync_worker/node_modules
+sync_worker/.wrangler
+sync_worker/.dev.vars

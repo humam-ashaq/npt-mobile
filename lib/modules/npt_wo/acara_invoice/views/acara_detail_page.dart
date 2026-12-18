@@ -211,7 +211,10 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                   children: [
                     Text(
                       'Klien: ${controller.currentAcara.value?.klienId != null ? (Get.find<KlienController>().klienList.firstWhereOrNull((k) => k.id == controller.currentAcara.value?.klienId)?.displayName ?? "Klien Tidak Diketahui") : "Klien Tidak Diketahui"}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -349,7 +352,13 @@ class _AcaraDetailPageState extends State<AcaraDetailPage> {
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceBetween,
                                           children: [
-                                            Text(Get.find<PengaturanWoController>().settings.value?.namaDiskon ?? 'Diskon Spesial'),
+                                            Text(
+                                              Get.find<PengaturanWoController>()
+                                                      .settings
+                                                      .value
+                                                      ?.namaDiskon ??
+                                                  'Diskon Spesial',
+                                            ),
                                             Text(
                                               'Rp ${ThousandSeparatorFormatter.format(controller.diskonBerkahNPT.value)}',
                                               style: TextStyle(
@@ -2807,8 +2816,7 @@ class _UnifiedAddPaketWoSheetState extends State<_UnifiedAddPaketWoSheet> {
         else
           ...List.generate(_stagedDrafts.length, (index) {
             final draft = _stagedDrafts[index];
-            final qtyLabel =
-                (draft.satuan != null && draft.satuan!.isNotEmpty)
+            final qtyLabel = (draft.satuan != null && draft.satuan!.isNotEmpty)
                 ? ' • ${draft.kuantitas} ${draft.satuan}'
                 : (draft.kuantitas > 1 ? ' • Qty: ${draft.kuantitas}' : '');
             final itemCountLabel = draft.draftItems.isNotEmpty
@@ -3209,9 +3217,7 @@ class _UnifiedAddPaketWoSheetState extends State<_UnifiedAddPaketWoSheet> {
 class _UnifiedAddServiceSheet extends StatelessWidget {
   final int acaraId;
 
-  const _UnifiedAddServiceSheet({
-    required this.acaraId,
-  });
+  const _UnifiedAddServiceSheet({required this.acaraId});
 
   @override
   Widget build(BuildContext context) {

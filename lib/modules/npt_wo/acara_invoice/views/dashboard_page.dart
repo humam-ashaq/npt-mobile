@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:npt_mobile/core/sync/widgets/sync_status_action.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/controllers/acara_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/acara_invoice/widgets/acara_card.dart';
 import 'package:npt_mobile/modules/npt_wo/widgets/app_drawer.dart';
@@ -26,6 +27,10 @@ class DashboardPage extends StatelessWidget {
           preferredSize: const Size.fromHeight(2),
           child: Container(color: const Color(0xFF0F3D68), height: 2),
         ),
+        actions: const [
+          SyncStatusAction(),
+          SizedBox(width: 6),
+        ],
       ),
       drawer: const AppDrawer(currentRoute: '/invoice-dashboard'),
       body: SingleChildScrollView(

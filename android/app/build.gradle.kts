@@ -1,3 +1,20 @@
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+} else if (isReleaseTaskRequested) {
+    error(
+        "Missing android/key.properties required for release signing (expected at ${keystorePropertiesFile.path})."
+    )
+} else {
+    logger.warn("WARNING: android/key.properties not found; release builds will fail until it is created.")
+}
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -7,7 +24,7 @@ plugins {
 
 android {
     namespace = "com.example.npt_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -25,17 +42,30 @@ android {
         applicationId = "com.example.npt_mobile.dev"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { rawPath ->
+                    val appRelative = file(rawPath)
+                    if (appRelative.exists()) appRelative else rootProject.file(rawPath)
+                }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

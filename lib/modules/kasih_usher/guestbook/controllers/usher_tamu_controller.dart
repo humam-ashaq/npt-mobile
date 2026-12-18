@@ -388,10 +388,13 @@ class UsherTamuController extends GetxController {
       }
 
       if (clearExisting) {
-        await DbHelper.instance.deleteSemuaTamuByAcara(currentAcara!.id!);
+        await DbHelper.instance.replaceUsherTamuByAcara(
+          currentAcara!.id!,
+          toInsert,
+        );
+      } else {
+        await DbHelper.instance.batchInsertUsherTamu(toInsert);
       }
-
-      await DbHelper.instance.batchInsertUsherTamu(toInsert);
 
       await loadTamu(currentAcara!);
       Get.snackbar(
