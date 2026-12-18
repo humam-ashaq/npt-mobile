@@ -3,9 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:npt_mobile/core/sync/sync_service.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
+import 'package:npt_mobile/modules/kalender_event/controllers/kalender_event_controller.dart';
+import 'package:npt_mobile/modules/kalender_event/views/kalender_event_page.dart';
 import 'package:npt_mobile/modules/kasih_usher/guestbook/views/add_guest_kiosk_dialog.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/klien_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/master_data/controllers/vendor_controller.dart';
@@ -39,6 +42,7 @@ import 'package:npt_mobile/modules/kasih_usher/guestbook/views/usher_tamu_page.d
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID', null);
 
   if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
@@ -65,6 +69,9 @@ void main() async {
 
   // Inject global offline-first Cloud Sync controller (non-blocking)
   Get.put(SyncController(), permanent: true);
+
+  // Inject global Kalender Event controller
+  Get.put(KalenderEventController(), permanent: true);
   
   runApp(const MyApp());
 }
@@ -79,6 +86,7 @@ class MyApp extends StatelessWidget {
   static final List<GetPage<dynamic>> _appPages = [
     GetPage(name: '/splash', page: () => const SplashPage()),
     GetPage(name: '/main-dashboard', page: () => const MainDashboardPage()),
+    GetPage(name: '/kalender-event', page: () => const KalenderEventPage()),
     GetPage(name: '/invoice-dashboard', page: () => const DashboardPage()),
     GetPage(name: '/daftar-acara', page: () => const DaftarAcaraPage()),
     GetPage(name: '/master-klien', page: () => const KlienPage()),

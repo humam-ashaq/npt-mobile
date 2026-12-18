@@ -16,7 +16,9 @@ class TamuModel {
       id: map['id'] as int?,
       acaraId: map['acara_id'] as int,
       namaTamu: map['nama_tamu'] as String,
-      waktuHadir: map['waktu_hadir'] != null ? DateTime.parse(map['waktu_hadir'] as String) : null,
+      waktuHadir: map['waktu_hadir'] != null
+          ? DateTime.parse(map['waktu_hadir'] as String)
+          : null,
     );
   }
 

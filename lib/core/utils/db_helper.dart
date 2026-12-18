@@ -2458,6 +2458,24 @@ class DbHelper {
     return await db.rawQuery(query);
   }
 
+  /// Lightweight read-only query for Kalender Event (excludes all monetary columns).
+  Future<List<Map<String, dynamic>>> getCalendarWoAcaraRows() async {
+    final Database db = await instance.database;
+    const String query = '''
+      SELECT
+        a.id,
+        a.tanggal_acara,
+        a.waktu_acara,
+        a.tempat_acara,
+        k.nama_pria,
+        k.nama_wanita
+      FROM acara a
+      JOIN master_klien k ON a.klien_id = k.id
+      WHERE a.deleted_at IS NULL AND k.deleted_at IS NULL
+    ''';
+    return await db.rawQuery(query);
+  }
+
   Future<AcaraModel?> getAcaraById(int id) async {
     Database db = await instance.database;
     final List<Map<String, dynamic>> maps = await db.query(

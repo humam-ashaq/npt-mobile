@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:npt_mobile/core/sync/widgets/sync_status_action.dart';
 import 'package:npt_mobile/core/widgets/app_watermark.dart';
+import 'package:npt_mobile/modules/kalender_event/controllers/kalender_event_controller.dart';
 
 class MainDashboardPage extends StatelessWidget {
   const MainDashboardPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    final kalenderCtrl = KalenderEventController.ensureRegistered();
+
     return Scaffold(
       appBar: AppBar(
         title: Align(
@@ -42,8 +45,9 @@ class MainDashboardPage extends StatelessWidget {
               subtitle: 'Kelola acara, invoice, dan pembayaran Klien WPO',
               icon: Icons.receipt_long,
               gradientColors: const [Color(0xFF0F3D68), Color(0xFF1A5276)],
-              onTap: () {
-                Get.toNamed('/invoice-dashboard');
+              onTap: () async {
+                await Get.toNamed('/invoice-dashboard');
+                await kalenderCtrl.refreshJobs();
               },
             ),
             const SizedBox(height: 16),
@@ -54,8 +58,17 @@ class MainDashboardPage extends StatelessWidget {
               gradientColors: const [Color(0xFFFFF7E4), Color(0xFFFFEBD2)],
               textColor: const Color(0xFF782E2F),
               iconColor: const Color(0xFF782E2F),
-              onTap: () {
-                Get.toNamed('/usher-acara');
+              onTap: () async {
+                await Get.toNamed('/usher-acara');
+                await kalenderCtrl.refreshJobs();
+              },
+            ),
+            const SizedBox(height: 14),
+            _buildCompactCalendarCard(
+              controller: kalenderCtrl,
+              onTap: () async {
+                await Get.toNamed('/kalender-event');
+                await kalenderCtrl.refreshJobs();
               },
             ),
             const SizedBox(height: 32),
@@ -139,6 +152,93 @@ class MainDashboardPage extends StatelessWidget {
                   Icons.arrow_forward_ios,
                   color: textColor.withOpacity(0.7),
                   size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactCalendarCard({
+    required KalenderEventController controller,
+    required VoidCallback onTap,
+  }) {
+    const Color navy = Color(0xFF0F3D68);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: navy.withValues(alpha: 0.14)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 14.0,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8EFF7),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    size: 22,
+                    color: navy,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Kalender Event',
+                        style: TextStyle(
+                          color: navy,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Obx(
+                        () => Text(
+                          controller.homeSummaryText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.grey.shade500,
+                  size: 22,
                 ),
               ],
             ),
