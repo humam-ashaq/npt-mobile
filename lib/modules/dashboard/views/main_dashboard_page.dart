@@ -1,11 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:npt_mobile/core/sync/widgets/sync_status_action.dart';
 import 'package:npt_mobile/core/widgets/app_watermark.dart';
+import 'package:npt_mobile/modules/app_update/controllers/app_update_controller.dart';
 import 'package:npt_mobile/modules/kalender_event/controllers/kalender_event_controller.dart';
 
-class MainDashboardPage extends StatelessWidget {
+class MainDashboardPage extends StatefulWidget {
   const MainDashboardPage({Key? key}) : super(key: key);
+
+  @override
+  State<MainDashboardPage> createState() => _MainDashboardPageState();
+}
+
+class _MainDashboardPageState extends State<MainDashboardPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (Get.isRegistered<AppUpdateController>()) {
+        unawaited(Get.find<AppUpdateController>().runStartupTasks());
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

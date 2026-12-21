@@ -1,5 +1,6 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
+import { handleAppVersion } from './app/version';
 import { handleSyncPull } from './sync/pull';
 import { handleSyncPush } from './sync/push';
 import { sha256Hex, timingSafeEqualHex } from './utils/crypto';
@@ -37,8 +38,8 @@ app.get('/health', (c) => {
   });
 });
 
-// Per-device Bearer token authentication middleware for /sync/*
-app.use('/sync/*', async (c, next) => {
+// Per-device Bearer token authentication middleware for /sync/* and /app/version
+const requireSyncDeviceAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const authHeader = c.req.header('Authorization') ?? '';
   const deviceIdHeader = (c.req.header('X-Device-Id') ?? '').trim();
 
@@ -74,9 +75,13 @@ app.use('/sync/*', async (c, next) => {
   c.set('deviceName', device.device_name);
 
   await next();
-});
+};
+
+app.use('/sync/*', requireSyncDeviceAuth);
+app.use('/app/version', requireSyncDeviceAuth);
 
 app.post('/sync/push', handleSyncPush);
 app.get('/sync/pull', handleSyncPull);
+app.get('/app/version', handleAppVersion);
 
 export default app;

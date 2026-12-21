@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:npt_mobile/core/sync/sync_service.dart';
+import 'package:npt_mobile/modules/app_update/controllers/app_update_controller.dart';
 import 'package:npt_mobile/core/utils/db_helper.dart';
 import 'package:npt_mobile/modules/kalender_event/controllers/kalender_event_controller.dart';
 import 'package:npt_mobile/modules/kalender_event/views/kalender_event_page.dart';
@@ -69,6 +70,9 @@ void main() async {
 
   // Inject global offline-first Cloud Sync controller (non-blocking)
   Get.put(SyncController(), permanent: true);
+
+  // Inject global In-App APK Auto-Update controller
+  Get.put(AppUpdateController(), permanent: true);
 
   // Inject global Kalender Event controller
   Get.put(KalenderEventController(), permanent: true);

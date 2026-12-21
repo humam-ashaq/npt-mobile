@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:npt_mobile/core/sync/sync_config.dart';
 import 'package:npt_mobile/core/sync/sync_service.dart';
+import 'package:npt_mobile/modules/app_update/controllers/app_update_controller.dart';
 import 'package:npt_mobile/modules/npt_wo/widgets/app_drawer.dart';
 
 class SinkronisasiCloudPage extends StatefulWidget {
@@ -23,6 +24,8 @@ class _SinkronisasiCloudPageState extends State<SinkronisasiCloudPage> {
   final SyncController _syncCtrl = Get.isRegistered<SyncController>()
       ? Get.find<SyncController>()
       : Get.put(SyncController(), permanent: true);
+  final AppUpdateController _appUpdateCtrl =
+      AppUpdateController.ensureRegistered();
 
   bool _obscureToken = true;
   bool _isTestingConnection = false;
@@ -637,6 +640,96 @@ class _SinkronisasiCloudPageState extends State<SinkronisasiCloudPage> {
                             ),
                           ],
                         ],
+                      );
+                    }),
+                    const SizedBox(height: 24),
+
+                    // 4. App Version & Auto-Update Card
+                    Obx(() {
+                      final checking = _appUpdateCtrl.isChecking.value;
+                      final versionLabel =
+                          _appUpdateCtrl.currentVersionLabel.value;
+                      final lastCheckRaw = _appUpdateCtrl.lastCheckedAt.value;
+                      final lastCheckText =
+                          (lastCheckRaw == null || lastCheckRaw.trim().isEmpty)
+                              ? 'Belum dicek'
+                              : _formatLastSync(lastCheckRaw);
+
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black12,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Versi Aplikasi & Pembaruan',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: Color(0xFF0F3D68),
+                              ),
+                            ),
+                            const Divider(height: 24),
+                            _buildInfoRow(
+                              label: 'Versi Terpasang',
+                              value: versionLabel,
+                              icon: Icons.info_outline_rounded,
+                            ),
+                            const SizedBox(height: 10),
+                            _buildInfoRow(
+                              label: 'Terakhir Dicek',
+                              value: lastCheckText,
+                              icon: Icons.update_rounded,
+                            ),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: checking
+                                  ? null
+                                  : _appUpdateCtrl.checkForUpdatesManually,
+                              icon: checking
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFF0F3D68),
+                                      ),
+                                    )
+                                  : const Icon(Icons.system_update_outlined),
+                              label: Text(
+                                checking
+                                    ? 'Memeriksa Pembaruan...'
+                                    : 'Cek Pembaruan',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF0F3D68),
+                                side: const BorderSide(
+                                  color: Color(0xFF0F3D68),
+                                  width: 1.3,
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       );
                     }),
                     const SizedBox(height: 32),
